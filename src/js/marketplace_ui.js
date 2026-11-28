@@ -16,6 +16,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   const zipApi = window.BeemuuMarketplaceZip;
   const storeApi = window.BeemuuMarketplaceStore;
   const runnerApi = window.BeemuuMarketplaceRunner;
+  const verifyApi = window.BeemuuMarketplaceVerify || null;
   if (!registryApi || !zipApi || !storeApi || !runnerApi) {
     throw new Error("Marketplace modules are not loaded.");
   }
@@ -32,6 +33,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   let offlineNotice = "";  // set when the listing comes from cache or is unavailable
   let filterText = "";
   let stagedSideload = null; // { pkg, sha256, fileName }
+  let registryTrust = "";    // "verified" | "unsigned" | "unsupported" | "" (offline/cache)
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -135,6 +137,11 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     box.append(el("h4", `${entry.name} ${entry.version}`));
     box.append(el("p", entry.description));
     box.append(el("p", `Author: ${entry.author} (self-declared) · Category: ${entry.category}${entry.license ? ` · License: ${entry.license}` : ""}`));
+    if (entry.changelog) {
+      const changes = el("details");
+      changes.append(el("summary", `What's new in ${entry.version}`), el("pre", entry.changelog, "plugin-output"));
+      box.append(changes);
+    }
     for (const note of notes) box.append(el("p", note));
     box.append(el("p", `SHA-256 verified against the registry: ${sha256.slice(0, 16)}…`));
     if (current) box.append(el("p", `Installed version: ${current.manifest.version} — this will replace it. Your enable/disable choice is kept.`));
@@ -173,6 +180,11 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     for (const entry of updates) {
       const current = installed.find(e => e.manifest.id === entry.id);
       box.append(el("p", `${entry.name}: ${current.manifest.version} → ${entry.version}`));
+      if (entry.changelog) {
+        const changes = el("details");
+        changes.append(el("summary", `What's new in ${entry.version}`), el("pre", entry.changelog, "plugin-output"));
+        box.append(changes);
+      }
       const { notes } = capabilityNotes(entry);
       for (const note of notes) box.append(el("p", note, "muted"));
     }
@@ -346,6 +358,13 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       return;
     }
     if (offlineNotice) grid.append(el("p", offlineNotice, "plugin-update"));
+    if (registryTrust === "verified") {
+      grid.append(el("p", "Registry signature verified.", "muted"));
+    } else if (registryTrust === "unsigned" || registryTrust === "unsupported") {
+      grid.append(el("p", registryTrust === "unsigned"
+        ? "This registry has no signature yet (legacy unsigned mode). Downloads are still SHA-256 verified against the listing before install."
+        : "This system cannot verify the registry signature (no Ed25519 support). Downloads are still SHA-256 verified against the listing before install.", "plugin-update"));
+    }
     let updates = [];
     try { updates = registryApi.updatesAvailable(installed.map(e => e.manifest), registry); }
     catch (_) { updates = []; }
@@ -414,7 +433,26 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     try {
       const response = await fetch(`${registryUrl}/registry.json`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      registry = registryApi.validateRegistry(await response.json());
+      /* Sign exactly the bytes we received — never a re-serialization. */
+      const bytes = new Uint8Array(await response.arrayBuffer());
+
+      /* Signature gate (v5.4.0): a present-but-invalid signature refuses the
+       * listing outright (cache fallback). A missing signature is the legacy
+       * unsigned path — allowed with a visible notice. */
+      let sigText = null;
+      try {
+        const sigResponse = await fetch(`${registryUrl}/registry.json.sig`);
+        if (sigResponse.ok) sigText = await sigResponse.text();
+      } catch (_) { sigText = null; }
+      if (sigText && verifyApi) {
+        const verdict = await verifyApi.verifyRegistry(bytes, sigText);
+        if (verdict === "invalid") throw new Error("registry signature verification failed — the listing was refused");
+        registryTrust = verdict; // "verified" or "unsupported"
+      } else {
+        registryTrust = "unsigned";
+      }
+
+      registry = registryApi.validateRegistry(JSON.parse(new TextDecoder().decode(bytes)));
       offlineNotice = "";
       try { storeApi.saveRegistryCache(window.localStorage, registry, new Date().toISOString()); }
       catch (_) { /* A full or blocked cache must never break browsing. */ }
@@ -430,9 +468,11 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       }
       if (restored) {
         registry = restored;
-        offlineNotice = `Marketplace unreachable (${e.message}). Showing the listing cached ${cached.fetchedAt.slice(0, 10)}; downloads may fail, but installed plugins are fully manageable.`;
+        registryTrust = "";
+        offlineNotice = `Marketplace could not be refreshed (${e.message}). Showing the listing cached ${cached.fetchedAt.slice(0, 10)}; downloads may fail, but installed plugins are fully manageable.`;
       } else {
         registry = [];
+        registryTrust = "";
         offlineNotice = `Marketplace unavailable: ${e.message}. Showing installed plugins only — they remain fully manageable.`;
       }
     }
