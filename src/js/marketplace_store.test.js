@@ -82,3 +82,47 @@ test("registry cache save rejects invalid input and surfaces quota errors", () =
   assert.throws(() => api.saveRegistryCache(s, [{ blob: "x".repeat(300 * 1024) }], "2026-11-27T10:00:00.000Z"), /too large/);
   assert.throws(() => api.saveRegistryCache({ setItem() { throw new Error("quota"); } }, [], "2026-11-27T10:00:00.000Z"), /quota/);
 });
+
+
+test("per-plugin string data round-trips, measures and clears independently", () => {
+  const s = storage();
+  let entries = [entry({ data: { theme: "dark" } })];
+  api.save(s, entries);
+  assert.deepEqual(api.load(s), entries);
+  assert.equal(api.getPluginData(entries, "dtc-explainer", "theme"), "dark");
+  assert.equal(api.getPluginData(entries, "dtc-explainer", "missing"), null);
+
+  entries = api.setPluginData(entries, "dtc-explainer", "note", "hello 🚗");
+  assert.equal(api.getPluginData(entries, "dtc-explainer", "note"), "hello 🚗");
+  const sizes = api.pluginSizes(entries[0]);
+  assert.equal(sizes.dataKeys, 2);
+  assert.ok(sizes.packageBytes > 0 && sizes.dataBytes > 0);
+
+  entries = api.removePluginData(entries, "dtc-explainer", "theme");
+  assert.equal(api.getPluginData(entries, "dtc-explainer", "theme"), null);
+  assert.equal(api.getPluginData(entries, "dtc-explainer", "note"), "hello 🚗");
+  entries = api.clearPluginData(entries, "dtc-explainer");
+  assert.equal(entries[0].data, undefined);
+  assert.equal(api.pluginSizes(entries[0]).dataBytes, 0);
+  api.save(s, entries);
+  assert.deepEqual(api.load(s), entries);
+});
+
+test("plugin data rejects pollution, invalid values and every size bound", () => {
+  const entries = [entry()];
+  for (const key of ["", "__proto__", "constructor", "prototype", "x".repeat(81)]) {
+    assert.throws(() => api.setPluginData(entries, "dtc-explainer", key, "value"), String(key));
+  }
+  assert.throws(() => api.setPluginData(entries, "dtc-explainer", "key", "x".repeat(16 * 1024 + 1)), /16 KiB/);
+  const hundred = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, "v"]));
+  assert.throws(() => api.setPluginData([entry({ data: hundred })], "dtc-explainer", "overflow", "v"), /100 keys/);
+  const bulky = Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`k${i}`, "x".repeat(16 * 1024)]));
+  assert.throws(() => api.setPluginData([entry({ data: bulky })], "dtc-explainer", "overflow", "v"), /64 KiB/);
+  assert.throws(() => api.setPluginData(entries, "missing", "key", "value"), /no longer installed/);
+
+  const s = storage();
+  s.setItem(api.STORAGE_KEY, JSON.stringify([entry({ data: { key: 42 } })]));
+  assert.throws(() => api.load(s), /values must be strings/);
+  s.setItem(api.STORAGE_KEY, JSON.stringify([entry({ data: [] })]));
+  assert.throws(() => api.load(s), /must be an object/);
+});

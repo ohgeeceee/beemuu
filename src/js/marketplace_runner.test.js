@@ -54,3 +54,87 @@ test("startPlugin requires the capability bridge and a host; app code stays text
   assert.doesNotMatch(ui, /innerHTML|allow-same-origin/);
   assert.match(ui, /setAttribute\("sandbox", "allow-scripts allow-downloads"\)|startPlugin/);
 });
+
+
+test("host storage is promise-based and never weakens the iframe sandbox", () => {
+  const script = runner.harnessScript();
+  assert.match(script, /if \(storageAvailable\)/);
+  assert.match(script, /context\.storage = Object\.freeze/);
+  assert.match(script, /call\("storageSet"/);
+  assert.match(script, /call\("storageClear"\)/);
+  assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB/);
+  assert.doesNotMatch(runner.harnessHtml(), /allow-same-origin/);
+});
+
+test("plugin storage completes a real harness postMessage round trip", async () => {
+  const vm = require("node:vm");
+  const store = require("./marketplace_store.js");
+  const id = "round-trip";
+  let entries = [{
+    manifest: { id, name: "Round Trip", version: "1.0.0", capabilities: ["ui"] },
+    source: "export function activate() {}", enabled: true, sha256: "a".repeat(64),
+  }];
+  let notice = "";
+  let receive = null;
+  let ready;
+  let failed;
+  const completed = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
+  const timeout = setTimeout(() => failed(new Error("storage round trip timed out")), 3000);
+
+  const host = {
+    getItem: key => store.getPluginData(entries, id, key),
+    setItem(key, value) { entries = store.setPluginData(entries, id, key, value); },
+    removeItem(key) { entries = store.removePluginData(entries, id, key); },
+    clear() { entries = store.clearPluginData(entries, id); },
+  };
+  const methods = { storageGet: "getItem", storageSet: "setItem", storageRemove: "removeItem", storageClear: "clear" };
+  const parent = {
+    postMessage(message) {
+      queueMicrotask(() => {
+        if (message.t === "beemuu:mkt-loaded") {
+          receive({ source: parent, data: {
+            t: "beemuu:mkt-init", granted: ["ui"], appVersion: "5.5.0", storageAvailable: true,
+            source: `export async function activate(context) {
+              const missing = await context.storage.getItem("alpha");
+              await context.storage.setItem("alpha", "one");
+              await context.storage.setItem("beta", "two");
+              const value = await context.storage.getItem("alpha");
+              await context.storage.removeItem("alpha");
+              const removed = await context.storage.getItem("alpha");
+              await context.storage.clear();
+              await context.storage.setItem("final", "persisted");
+              context.ui.notify(JSON.stringify({ missing, value, removed }));
+            }`,
+          } });
+        } else if (message.t === "beemuu:mkt-call") {
+          Promise.resolve().then(() => host[methods[message.method]](message.key, message.value))
+            .then(value => receive({ source: parent, data: { t: "beemuu:mkt-reply", id: message.id, ok: true, value: value ?? null } }))
+            .catch(error => receive({ source: parent, data: { t: "beemuu:mkt-reply", id: message.id, ok: false, error: error.message } }));
+        } else if (message.t === "beemuu:mkt-notify") {
+          notice = message.message;
+        } else if (message.t === "beemuu:mkt-ready") {
+          ready();
+        } else if (message.t === "beemuu:mkt-error") {
+          failed(new Error(message.message));
+        }
+      });
+    },
+  };
+  const sandbox = {
+    parent,
+    window: { addEventListener(type, listener) { if (type === "message") receive = listener; } },
+    document: {},
+    Blob: class { constructor(parts) { this.text = parts.join(""); } },
+    URL: {
+      createObjectURL: blob => `data:text/javascript;base64,${Buffer.from(blob.text).toString("base64")}`,
+      revokeObjectURL() {},
+    },
+    setTimeout,
+  };
+  vm.runInNewContext(runner.harnessScript(), sandbox, { importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
+  await completed;
+  clearTimeout(timeout);
+  assert.deepEqual(JSON.parse(notice), { missing: null, value: "one", removed: null });
+  assert.equal(store.getPluginData(entries, id, "final"), "persisted");
+  assert.deepEqual(Object.keys(entries[0].data), ["final"]);
+});

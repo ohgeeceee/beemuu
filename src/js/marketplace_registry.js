@@ -119,6 +119,17 @@
     return registry.filter(entry => byId.has(entry.id) && compareSemver(entry.version, byId.get(entry.id)) > 0);
   }
 
+  /* Stable, deterministic marketplace ordering. Always return a copy so UI
+   * sorting never mutates the validated registry or cached listing. */
+  function sortEntries(entries, sortBy = "name") {
+    const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id);
+    const sorted = entries.slice();
+    if (sortBy === "name") return sorted.sort(byName);
+    if (sortBy === "category") return sorted.sort((a, b) => a.category.localeCompare(b.category) || byName(a, b));
+    if (sortBy === "official") return sorted.sort((a, b) => Number(b.official) - Number(a.official) || byName(a, b));
+    fail(`Unknown marketplace sort: "${sortBy}".`);
+  }
+
   /* Case-insensitive text filter over the fields a user actually scans.
    * An empty or whitespace query returns every entry (same array). */
   function filterEntries(entries, query) {
@@ -129,7 +140,7 @@
         .some(field => String(field || "").toLowerCase().includes(q)));
   }
 
-  const api = { CAPABILITIES, CATEGORIES, MAX_ENTRIES, compareSemver, validateEntry, validateRegistry, updatesAvailable, filterEntries };
+  const api = { CAPABILITIES, CATEGORIES, MAX_ENTRIES, compareSemver, validateEntry, validateRegistry, updatesAvailable, sortEntries, filterEntries };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.BeemuuMarketplaceRegistry = api;
 })(typeof window !== "undefined" ? window : null);

@@ -15,6 +15,36 @@
 
   function fail(message) { throw new Error(message); }
   const size = text => new TextEncoder().encode(text).length;
+  const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+  /* Host-mediated replacement for iframe localStorage. The sandbox keeps its
+   * opaque origin; the parent owns these bounded string key/value pairs. */
+  const MAX_DATA_KEYS = 100;
+  const MAX_DATA_KEY_BYTES = 80;
+  const MAX_DATA_VALUE_BYTES = 16 * 1024;
+  const MAX_PLUGIN_DATA_BYTES = 64 * 1024;
+
+  function validateDataKey(key) {
+    if (typeof key !== "string" || !key || size(key) > MAX_DATA_KEY_BYTES) fail("Plugin data keys must be 1–80 UTF-8 bytes.");
+    if (["__proto__", "constructor", "prototype"].includes(key)) fail("Plugin data key is not allowed.");
+  }
+
+  function validateData(raw) {
+    if (raw === undefined) return undefined;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("Plugin data must be an object.");
+    const keys = Object.keys(raw);
+    if (keys.length > MAX_DATA_KEYS) fail(`Plugin data exceeds ${MAX_DATA_KEYS} keys.`);
+    const clean = {};
+    for (const key of keys) {
+      validateDataKey(key);
+      const value = raw[key];
+      if (typeof value !== "string") fail("Plugin data values must be strings.");
+      if (size(value) > MAX_DATA_VALUE_BYTES) fail("Plugin data value exceeds 16 KiB.");
+      clean[key] = value;
+    }
+    if (size(JSON.stringify(clean)) > MAX_PLUGIN_DATA_BYTES) fail("Plugin data exceeds 64 KiB.");
+    return clean;
+  }
 
   function validateEntry(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("Invalid installed marketplace entry.");
@@ -28,6 +58,7 @@
     if (size(raw.source) > MAX_MAIN_SOURCE) fail(`Installed plugin "${m.id}": source exceeds the cap.`);
     if (typeof raw.enabled !== "boolean") fail(`Installed plugin "${m.id}": invalid enabled flag.`);
     if (typeof raw.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(raw.sha256)) fail(`Installed plugin "${m.id}": invalid archive digest.`);
+    const data = validateData(raw.data);
     return {
       manifest: {
         id: m.id,
@@ -46,6 +77,61 @@
       enabled: raw.enabled,
       sha256: raw.sha256,
       installedAt: typeof raw.installedAt === "string" ? raw.installedAt : null,
+      ...(data === undefined ? {} : { data }),
+    };
+  }
+
+  function replaceData(entries, id, data) {
+    return entries.map(entry => {
+      if (entry.manifest.id !== id) return entry;
+      const next = { ...entry };
+      if (data === undefined) delete next.data;
+      else next.data = data;
+      return next;
+    });
+  }
+
+  function requireEntry(entries, id) {
+    const entry = entries.find(candidate => candidate.manifest.id === id);
+    if (!entry) fail("The plugin is no longer installed.");
+    return entry;
+  }
+
+  function getPluginData(entries, id, key) {
+    validateDataKey(key);
+    const entry = requireEntry(entries, id);
+    return entry.data && has(entry.data, key) ? entry.data[key] : null;
+  }
+
+  function setPluginData(entries, id, key, value) {
+    validateDataKey(key);
+    if (typeof value !== "string") fail("Plugin data values must be strings.");
+    const entry = requireEntry(entries, id);
+    const data = { ...(entry.data || {}), [key]: value };
+    validateData(data);
+    return replaceData(entries, id, data);
+  }
+
+  function removePluginData(entries, id, key) {
+    validateDataKey(key);
+    const entry = requireEntry(entries, id);
+    const data = { ...(entry.data || {}) };
+    delete data[key];
+    return replaceData(entries, id, Object.keys(data).length ? data : undefined);
+  }
+
+  function clearPluginData(entries, id) {
+    requireEntry(entries, id);
+    return replaceData(entries, id, undefined);
+  }
+
+  function pluginSizes(entry) {
+    const packageEntry = { ...entry };
+    delete packageEntry.data;
+    return {
+      packageBytes: size(JSON.stringify(packageEntry)),
+      dataBytes: entry.data ? size(JSON.stringify(entry.data)) : 0,
+      dataKeys: entry.data ? Object.keys(entry.data).length : 0,
     };
   }
 
@@ -102,7 +188,11 @@
     }
   }
 
-  const api = { STORAGE_KEY, MAX_INSTALLED, load, save, REGISTRY_CACHE_KEY, saveRegistryCache, loadRegistryCache };
+  const api = {
+    STORAGE_KEY, MAX_INSTALLED, MAX_DATA_KEYS, MAX_DATA_KEY_BYTES, MAX_DATA_VALUE_BYTES, MAX_PLUGIN_DATA_BYTES,
+    load, save, getPluginData, setPluginData, removePluginData, clearPluginData, pluginSizes,
+    REGISTRY_CACHE_KEY, saveRegistryCache, loadRegistryCache,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.BeemuuMarketplaceStore = api;
 })(typeof window !== "undefined" ? window : null);
