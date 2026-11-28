@@ -63,6 +63,7 @@ function makeDom({ installed = [], cache = null, fetchImpl = offline } = {}) {
   w.BeemuuMarketplaceStore = storeApi;
   w.BeemuuMarketplaceZip = require("./marketplace_zip.js");
   w.BeemuuMarketplaceRunner = require("./marketplace_runner.js");
+  w.BeemuuMarketplaceVerify = require("./marketplace_verify.js");
   if (installed.length) storeApi.save(w.localStorage, installed);
   if (cache) storeApi.saveRegistryCache(w.localStorage, cache.entries, cache.fetchedAt);
   w.fetch = fetchImpl;
@@ -149,12 +150,16 @@ test("filter narrows cards and reports an empty result", async () => {
 });
 
 test("a successful refresh clears the offline notice and writes the cache", async () => {
-  const good = async () => ({ ok: true, json: async () => ({ plugins: [registryEntry()] }) });
+  const bytes = new TextEncoder().encode(JSON.stringify({ plugins: [registryEntry()] }));
+  const good = async url => url.endsWith(".sig")
+    ? { ok: false }
+    : { ok: true, arrayBuffer: async () => bytes };
   const dom = makeDom({ fetchImpl: good });
   const w = dom.window;
   await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.2.0" });
-  assert.doesNotMatch(gridText(w), /Marketplace unavailable|unreachable/);
+  assert.doesNotMatch(gridText(w), /Marketplace unavailable|could not be refreshed/);
   assert.match(gridText(w), /DTC Explainer/);
+  assert.match(gridText(w), /no signature yet \(legacy unsigned mode\)/, "unsigned registry gets the legacy notice");
   const cache = storeApi.loadRegistryCache(w.localStorage);
   assert.ok(cache, "refresh persisted the registry cache");
   assert.equal(cache.entries[0].id, "dtc-explainer");
@@ -283,4 +288,74 @@ test("sideload cancel leaves storage untouched", async () => {
   await flush();
   assert.deepEqual(storeApi.load(w.localStorage), []);
   assert.match(statusText(w), /Sideload cancelled/);
+});
+
+
+/* ---- v5.4.0 registry signature gate + changelog on update consent ---- */
+
+test("a validly signed registry shows the verified notice", async () => {
+  // Real CI vector: PyNaCl signature over exactly '{"plugins":[]}'.
+  const bytes = new TextEncoder().encode('{"plugins":[]}');
+  const sigDoc = JSON.stringify({
+    v: 1, keyId: "da50dcde0619ce4b",
+    sig: "pr9KGIhjJKWXtZFZ3ByaGAUwLDzbmbKmXDLxjaUZePGi0Pl2cwui/M0OPTOESIkC8ptLyK7jzP6UcI6S1+rEDQ==",
+  });
+  const fetchImpl = async url => url.endsWith(".sig")
+    ? { ok: true, text: async () => sigDoc }
+    : { ok: true, arrayBuffer: async () => bytes };
+  const dom = makeDom({ fetchImpl });
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.4.0" });
+  assert.match(gridText(w), /Registry signature verified\./);
+  assert.doesNotMatch(gridText(w), /legacy unsigned mode/);
+});
+
+test("an invalid registry signature refuses the listing and keeps management offline", async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ plugins: [registryEntry()] }));
+  const badSig = JSON.stringify({ v: 1, keyId: "da50dcde0619ce4b", sig: "pr9KGIhjJKWXtZFZ3ByaGAUwLDzbmbKmXDLxjaUZePGi0Pl2cwui/M0OPTOESIkC8ptLyK7jzP6UcI6S1+rEDQ==" }); // vector sig, different bytes
+  const fetchImpl = async url => url.endsWith(".sig")
+    ? { ok: true, text: async () => badSig }
+    : { ok: true, arrayBuffer: async () => bytes };
+  const dom = makeDom({ installed: [installedEntry()], fetchImpl });
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.4.0" });
+  assert.match(gridText(w), /registry signature verification failed/);
+  assert.doesNotMatch(gridText(w), /Registry signature verified\./);
+  assert.match(gridText(w), /DTC Explainer/, "installed plugin stays manageable after refusal");
+  assert.equal(storeApi.loadRegistryCache(w.localStorage), null, "refused registry is never cached");
+});
+
+test("update consent shows the changelog and confirming keeps the plugin enabled", async () => {
+  const zipBytes = buildZip({
+    "plugin.json": JSON.stringify({ id: "dtc-explainer", name: "DTC Explainer", version: "2.0.0", entry: "main.js", capabilities: ["read-dtc"] }),
+    "main.js": "export function activate() {}",
+    "README.md": "# v2",
+  });
+  const sha = await zipApi.sha256Hex(zipBytes);
+  const entry = registryEntry({
+    version: "2.0.0",
+    changelog: "2.0.0: clearer fault-code explanations and German translations.",
+    download: { url: "https://example.com/dl.zip", sha256: sha, sizeBytes: zipBytes.length },
+  });
+  const registryBytes = new TextEncoder().encode(JSON.stringify({ plugins: [entry] }));
+  const fetchImpl = async url => {
+    if (url.endsWith(".sig")) return { ok: false };
+    if (url.endsWith("dl.zip")) return { ok: true, arrayBuffer: async () => zipBytes };
+    return { ok: true, arrayBuffer: async () => registryBytes };
+  };
+  const dom = makeDom({ installed: [installedEntry()], fetchImpl }); // 1.0.0, enabled
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.4.0" });
+
+  gridButton(w, "Update").dispatchEvent(new w.Event("click"));
+  await flush();
+  assert.match(detailText(w), /What's new in 2\.0\.0/);
+  assert.match(detailText(w), /clearer fault-code explanations and German translations/);
+  assert.match(detailText(w), /enable\/disable choice is kept/);
+
+  detailButton(w, "Confirm — replace installed plugin").dispatchEvent(new w.Event("click"));
+  await flush(); await flush();
+  const stored = storeApi.load(w.localStorage);
+  assert.equal(stored[0].manifest.version, "2.0.0");
+  assert.equal(stored[0].enabled, true, "update preserved the enabled flag");
 });

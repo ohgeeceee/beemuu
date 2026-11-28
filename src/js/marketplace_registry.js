@@ -70,6 +70,10 @@
     if (!download || typeof download !== "object") fail(`Plugin "${m.id}": missing download.`);
     if (!String(download.url || "").startsWith("https://")) fail(`Plugin "${m.id}": download URL must be https.`);
     if (!SHA256.test(String(download.sha256 || ""))) fail(`Plugin "${m.id}": download sha256 must be 64 lowercase hex characters.`);
+    /* Optional release notes for THIS version, shown on update consent.
+     * Plain text only — rendered with textContent, never HTML. */
+    if (m.changelog !== undefined && typeof m.changelog !== "string") fail(`Plugin "${m.id}": changelog must be a string.`);
+    if (typeof m.changelog === "string" && m.changelog.length > 4000) fail(`Plugin "${m.id}": changelog exceeds 4000 characters.`);
 
     return {
       id: m.id,
@@ -89,6 +93,7 @@
       },
       homepage: typeof m.homepage === "string" && m.homepage.startsWith("https://") ? m.homepage : null,
       license: typeof m.license === "string" ? m.license : null,
+      changelog: typeof m.changelog === "string" ? m.changelog : "",
     };
   }
 

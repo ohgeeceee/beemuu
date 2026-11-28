@@ -32,6 +32,14 @@ test("valid entries normalize, dropping unknown fields", () => {
   assert.deepEqual(clean.capabilities, ["read-dtc"]);
 });
 
+test("changelog release notes are optional, bounded plain text", () => {
+  assert.equal(api.validateEntry(entry()).changelog, "");
+  assert.equal(api.validateEntry(entry({ changelog: "Improved DTC explanations.\nAdded new examples." })).changelog,
+    "Improved DTC explanations.\nAdded new examples.");
+  assert.throws(() => api.validateEntry(entry({ changelog: { text: "not plain text" } })), /changelog must be a string/);
+  assert.throws(() => api.validateEntry(entry({ changelog: "x".repeat(4001) })), /changelog exceeds 4000/);
+});
+
 test("rejects malformed ids, versions, categories, capabilities and downloads", () => {
   for (const patch of [
     { id: "Bad ID" }, { id: "x" }, { version: "1.2" }, { minAppVersion: "2" },
