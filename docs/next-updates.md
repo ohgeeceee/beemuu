@@ -32,9 +32,13 @@ Do not label a cycle complete until its acceptance target is verified. Use
   freshness semantics, fixed the About modal metadata, fixed the unloaded
   `live_data_panel.js` script tag plus the latent top-level collision it had
   been masking, and pinned both with a `window.*` wiring test and the
-  script-collision guard in CI. Remaining before the cycle closes: physical
-  adapter health probes, automatic reconnect, and real-cable recovery
-  behavior.
+  script-collision guard in CI. Adapter health probes have a design note
+  (2026-11-28, [adapter-health-probe.md](adapter-health-probe.md)) and the
+  real-cable bench checklist is staged in
+  [connection-recovery.md](connection-recovery.md), which now also states
+  the freshness story of all eleven UI polling paths. Remaining before the
+  cycle closes: probe implementation (Tier B), automatic reconnect, and
+  the bench pass itself.
 - Updates 3–10: acceptance targets above remain outstanding.
 
 Follow-up baseline finding: resolved 2026-11-27 — the About modal in
