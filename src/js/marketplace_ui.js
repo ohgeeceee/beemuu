@@ -32,6 +32,8 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   let storageError = "";
   let offlineNotice = "";  // set when the listing comes from cache or is unavailable
   let filterText = "";
+  let categoryFilter = "";
+  let sortBy = "name";
   let stagedSideload = null; // { pkg, sha256, fileName }
   let registryTrust = "";    // "verified" | "unsigned" | "unsupported" | "" (offline/cache)
 
@@ -101,7 +103,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   }
 
   /* Build the stored entry for a verified package. Updates keep the enabled
-   * flag the user already chose; brand-new installs always start disabled. */
+   * flag and per-plugin data; brand-new installs always start disabled. */
   function storedEntryFor(entry, pkg, sha256, current) {
     return {
       manifest: {
@@ -114,6 +116,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       enabled: current ? current.enabled : false,
       sha256,
       installedAt: new Date().toISOString(),
+      ...(current && current.data !== undefined ? { data: current.data } : {}),
     };
   }
 
@@ -283,12 +286,71 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
           enabled: current ? current.enabled : false,
           sha256: digest,
           installedAt: new Date().toISOString(),
+          ...(current && current.data !== undefined ? { data: current.data } : {}),
         }]);
         detail.replaceChildren();
         status(`${d.name} installed${current ? " as an update" : " and disabled. Enable it when you are ready."}`);
       }),
       button("Cancel", () => { stagedSideload = null; detail.replaceChildren(); status("Sideload cancelled. Nothing was stored."); }),
     );
+  }
+
+  /* Host-mediated per-plugin storage. Each operation reloads the current entry
+   * by id so an update/render cannot leave the runner writing to a stale row. */
+  function storageFor(id) {
+    const saveData = next => {
+      storeApi.save(window.localStorage, next);
+      installed = next;
+      render();
+    };
+    return {
+      async getItem(key) { return storeApi.getPluginData(installed, id, String(key)); },
+      async setItem(key, value) {
+        saveData(storeApi.setPluginData(installed, id, String(key), String(value)));
+        return null;
+      },
+      async removeItem(key) {
+        saveData(storeApi.removePluginData(installed, id, String(key)));
+        return null;
+      },
+      async clear() { saveData(storeApi.clearPluginData(installed, id)); return null; },
+    };
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+  }
+
+  function stageClearData(current) {
+    if (running && running.id === current.manifest.id) stopRunning();
+    const detail = byId("plugins-marketplace-detail");
+    detail.replaceChildren();
+    const sizes = storeApi.pluginSizes(current);
+    const box = el("section", undefined, "plugin-trust-detail");
+    box.append(el("h4", `Clear ${current.manifest.name} data?`));
+    box.append(el("p", `This permanently deletes ${formatBytes(sizes.dataBytes)} saved by the plugin (${sizes.dataKeys} ${sizes.dataKeys === 1 ? "key" : "keys"}). The plugin, its package, and your enable/disable choice are kept.`));
+    box.append(el("p", "This cannot be undone. A running copy has been stopped."));
+    detail.append(box);
+    detail.append(
+      button("Confirm — clear plugin data", () => {
+        commit(storeApi.clearPluginData(installed, current.manifest.id));
+        detail.replaceChildren();
+        status(`${current.manifest.name} data cleared. The plugin remains installed.`);
+      }),
+      button("Cancel", () => { detail.replaceChildren(); status("Clear data cancelled. Nothing was changed."); }),
+    );
+  }
+
+  function appendStorage(card, current) {
+    const sizes = storeApi.pluginSizes(current);
+    card.append(el("p", `Stored locally: ${formatBytes(sizes.packageBytes)} package · ${formatBytes(sizes.dataBytes)} plugin data (${sizes.dataKeys} ${sizes.dataKeys === 1 ? "key" : "keys"}).`, "muted"));
+    if (sizes.dataKeys) {
+      const clear = button("Clear plugin data", () => stageClearData(current));
+      clear.setAttribute("aria-label", `Clear saved data for ${current.manifest.name}`);
+      card.append(clear);
+    }
   }
 
   /* ---- run an installed, enabled plugin ---- */
@@ -307,6 +369,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       entry: installedEntry,
       host,
       appVersion,
+      storage: storageFor(installedEntry.manifest.id),
       notify: text => status(`${installedEntry.manifest.name}: ${text}`),
       onError: text => { status(`${installedEntry.manifest.name}: ${text}`); },
       onReady: () => status(`${installedEntry.manifest.name} is running.`),
@@ -330,6 +393,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     card.append(el("p", m.description || "Installed plugin — not in the current registry listing."));
     const { notes } = capabilityNotes(m);
     card.append(el("p", notes.join(" · "), "muted"));
+    appendStorage(card, current);
     card.append(el("p", "Not in the current registry listing; enable, open and remove still work.", "muted"));
     card.append(
       button(current.enabled ? "Disable" : "Enable", () => {
@@ -373,7 +437,9 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       grid.append(button(`Update all (${updates.length})`, () => stageUpdateAll(updates)));
     }
 
-    const listed = registryApi.filterEntries(registry, filterText);
+    const filtered = registryApi.filterEntries(registry, filterText)
+      .filter(entry => !categoryFilter || entry.category === categoryFilter);
+    const listed = registryApi.sortEntries(filtered, sortBy);
     const listedIds = new Set(registry.map(e => e.id));
     for (const entry of listed) {
       const current = installed.find(e => e.manifest.id === entry.id);
@@ -385,6 +451,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       card.append(el("p", entry.description));
       const { notes } = capabilityNotes(entry);
       card.append(el("p", notes.join(" · "), "muted"));
+      if (current) appendStorage(card, current);
 
       const tooNew = entry.minAppVersion && appVersion && registryApi.compareSemver(entry.minAppVersion, appVersion) > 0;
       if (tooNew) {
@@ -418,12 +485,15 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     /* Installed plugins missing from the listing are always manageable —
      * filtered by the same query so search behaves consistently. */
     const unlisted = installed.filter(e => !listedIds.has(e.manifest.id));
-    const visibleUnlisted = registryApi.filterEntries(unlisted.map(e => e.manifest), filterText).map(m => m.id);
-    for (const current of unlisted) {
-      if (visibleUnlisted.includes(current.manifest.id)) grid.append(cardForInstalledOnly(current));
+    const unlistedManifests = registryApi.filterEntries(unlisted.map(e => e.manifest), filterText)
+      .filter(manifest => !categoryFilter || manifest.category === categoryFilter);
+    const visibleUnlisted = registryApi.sortEntries(unlistedManifests, sortBy);
+    for (const manifest of visibleUnlisted) {
+      const current = unlisted.find(e => e.manifest.id === manifest.id);
+      grid.append(cardForInstalledOnly(current));
     }
-    if (!listed.length && !unlisted.length) {
-      grid.append(el("p", filterText ? "No plugins match your search." : "Marketplace is empty or unavailable. Try Refresh.", "muted"));
+    if (!listed.length && !visibleUnlisted.length) {
+      grid.append(el("p", filterText ? "No plugins match your search." : categoryFilter ? "No plugins match this category." : "Marketplace is empty or unavailable. Try Refresh.", "muted"));
     }
   }
 
@@ -484,6 +554,22 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   if (filterInput) {
     filterInput.addEventListener("input", () => { filterText = filterInput.value; render(); });
   }
+  const sortInput = byId("plugins-marketplace-sort");
+  if (sortInput) {
+    sortBy = sortInput.value;
+    sortInput.addEventListener("change", () => { sortBy = sortInput.value; render(); });
+  }
+  document.querySelectorAll("#plugins-marketplace-categories [data-category]").forEach(categoryButton => {
+    categoryButton.addEventListener("click", () => {
+      categoryFilter = categoryButton.dataset.category;
+      document.querySelectorAll("#plugins-marketplace-categories [data-category]").forEach(other => {
+        const selected = other === categoryButton;
+        other.setAttribute("aria-pressed", String(selected));
+        other.classList.toggle("btn-primary", selected);
+      });
+      render();
+    });
+  });
   const sideloadInput = byId("plugins-marketplace-sideload");
   if (sideloadInput) {
     sideloadInput.addEventListener("change", async () => {

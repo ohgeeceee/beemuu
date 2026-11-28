@@ -6,6 +6,27 @@ offline. Packages are stored in this webview's local storage; clearing webview
 data may remove them. Export packages to keep a copy. Installation and replacement
 leave a package disabled. No tool runs at startup.
 
+## Marketplace browsing and private storage (v5.5.0)
+
+**Plugins → Marketplace** supports text search, category tabs, and deterministic
+sorting by name, category, or official-first. Installed-only packages remain
+searchable and manageable offline. Installed plugin cards show package size,
+private-data size, and key count. **Clear plugin data** requires confirmation,
+stops a running copy, and preserves the package and enabled choice; removing a
+plugin also deletes its data. Registry updates and local-package replacement
+preserve saved data.
+
+Marketplace packages receive an asynchronous, host-mediated `context.storage`
+API with `getItem(key)`, `setItem(key, value)`, `removeItem(key)`, and `clear()`.
+Keys and values are strings. Each plugin is limited to 100 keys, 80 UTF-8 bytes
+per key, 16 KiB per value, and 64 KiB total. Invalid input and quota failures
+reject the promise. Data remains behind the existing opaque-origin iframe
+sandbox: packages receive no direct browser storage or network access.
+
+Authors can start from the working template, deterministic packager, and full
+instructions in the [marketplace authoring guide](https://github.com/ohgeeceee/beemuu-plugins/blob/main/AUTHORING.md).
+Packages using storage must declare `minAppVersion: "5.5.0"` or newer.
+
 ## v5.0.0 capability module status
 
 `src/js/plugin_capability_bridge.js` implements manifest validation,

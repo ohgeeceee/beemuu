@@ -92,11 +92,11 @@
   const liveListeners = new Map();
   const post = message => parent.postMessage(message, "*");
 
-  function call(method) {
+  function call(method, payload = {}) {
     return new Promise((resolve, reject) => {
       const id = ++seq;
       pending.set(id, { resolve, reject });
-      post({ t: "beemuu:mkt-call", id, method });
+      post({ t: "beemuu:mkt-call", id, method, ...payload });
     });
   }
 
@@ -115,8 +115,18 @@
     return values;
   }
 
-  function buildContext(granted, appVersion) {
+  function buildContext(granted, appVersion, storageAvailable) {
     const context = { app: Object.freeze({ version: String(appVersion || "") }) };
+    if (storageAvailable) {
+      /* Promise-based, host-mediated storage works with the frame's opaque
+       * origin; plugins get no direct browser storage. Parent enforces limits. */
+      context.storage = Object.freeze({
+        getItem: key => call("storageGet", { key: String(key) }),
+        setItem: (key, value) => call("storageSet", { key: String(key), value: String(value) }),
+        removeItem: key => call("storageRemove", { key: String(key) }),
+        clear: () => call("storageClear"),
+      });
+    }
     const vehicle = {};
     if (granted.includes("read-vin")) vehicle.readVin = () => call("readVin");
     if (granted.includes("read-dtc")) vehicle.readDtc = () => call("readDtc");
@@ -183,7 +193,7 @@
   async function boot(message) {
     try {
       const granted = Array.isArray(message.granted) ? message.granted : [];
-      const context = buildContext(granted, message.appVersion);
+      const context = buildContext(granted, message.appVersion, message.storageAvailable === true);
       const url = URL.createObjectURL(new Blob([message.source], { type: "text/javascript" }));
       try {
         plugin = await import(url);
@@ -242,13 +252,14 @@
    *   entry      installed store entry ({manifest, source})
    *   host       plugin_host.js createHost() instance (vehicle reads)
    *   appVersion string handed to context.app.version
+   *   storage    optional {getItem,setItem,removeItem,clear} async host store
    *   notify     (text) => void — plugin notifications reach the app UI
    *   onError    (text) => void — plugin failures reach the app UI
    *   onReady    () => void
    * Returns { iframe, granted, refused, stop() }.
    */
   function startPlugin(options) {
-    const { container, entry, host, appVersion, notify, onError, onReady } = options;
+    const { container, entry, host, appVersion, storage, notify, onError, onReady } = options;
     const capabilitiesApi = root && root.BeemuuPluginCapabilities;
     if (!capabilitiesApi) throw new Error("plugin_capabilities.js is not loaded.");
     if (!host || typeof host.subscribeLive !== "function") throw new Error("A plugin host is required.");
@@ -294,7 +305,16 @@
         subscriptions.set(id, off);
         return;
       }
-      const hostMethod = method === "readVin" ? surface.readVin : method === "readDtc" ? surface.readDtc : null;
+      const storageMethods = { storageGet: "getItem", storageSet: "setItem", storageRemove: "removeItem", storageClear: "clear" };
+      const storageMethod = Object.prototype.hasOwnProperty.call(storageMethods, method) ? storageMethods[method] : null;
+      const hostMethod = storageMethod
+        ? () => {
+          if (!storage || typeof storage[storageMethod] !== "function") throw new Error("Plugin storage is unavailable.");
+          if (storageMethod === "setItem") return storage.setItem(message.key, message.value);
+          if (storageMethod === "clear") return storage.clear();
+          return storage[storageMethod](message.key);
+        }
+        : method === "readVin" ? surface.readVin : method === "readDtc" ? surface.readDtc : null;
       if (!hostMethod) return; // undeclared or unknown: dropped, not answered
       Promise.resolve()
         .then(() => hostMethod())
@@ -307,7 +327,7 @@
       const message = event.data;
       if (!message || typeof message !== "object") return;
       if (message.t === "beemuu:mkt-loaded") {
-        post({ t: "beemuu:mkt-init", granted, source: entry.source, appVersion });
+        post({ t: "beemuu:mkt-init", granted, source: entry.source, appVersion, storageAvailable: !!storage });
       } else if (message.t === "beemuu:mkt-call") {
         handleCall(message);
       } else if (message.t === "beemuu:mkt-release") {

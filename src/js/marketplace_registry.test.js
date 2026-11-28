@@ -87,3 +87,18 @@ test("filterEntries matches name, id, description, author and category, case-ins
   assert.deepEqual(api.filterEntries(reg, "data").map(e => e.id), ["fuel-trim-health"]); // category
   assert.deepEqual(api.filterEntries(reg, "no-such-plugin"), []);
 });
+
+
+test("sortEntries orders by name, category and official status without mutation", () => {
+  const entries = [
+    entry({ id: "zulu", name: "Zulu", category: "tools", official: false }),
+    entry({ id: "alpha", name: "alpha", category: "diagnostics", official: false }),
+    entry({ id: "beta", name: "Beta", category: "coding", official: true }),
+  ];
+  const original = entries.map(e => e.id);
+  assert.deepEqual(api.sortEntries(entries).map(e => e.id), ["alpha", "beta", "zulu"]);
+  assert.deepEqual(api.sortEntries(entries, "category").map(e => e.id), ["beta", "alpha", "zulu"]);
+  assert.deepEqual(api.sortEntries(entries, "official").map(e => e.id), ["beta", "alpha", "zulu"]);
+  assert.deepEqual(entries.map(e => e.id), original);
+  assert.throws(() => api.sortEntries(entries, "newest"), /Unknown marketplace sort/);
+});

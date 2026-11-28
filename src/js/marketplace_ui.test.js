@@ -56,6 +56,8 @@ function makeDom({ installed = [], cache = null, fetchImpl = offline } = {}) {
     <div id="plugins-marketplace-detail"></div>
     <button id="plugins-marketplace-refresh" type="button"></button>
     <input id="plugins-marketplace-filter" type="search">
+    <select id="plugins-marketplace-sort"><option value="name">Name A–Z</option><option value="category">Category</option><option value="official">Official first</option></select>
+    <div id="plugins-marketplace-categories"><button data-category="" aria-pressed="true">All</button><button data-category="diagnostics" aria-pressed="false">Diagnostics</button><button data-category="tools" aria-pressed="false">Tools</button></div>
     <input id="plugins-marketplace-sideload" type="file">
   </body>`, { url: "http://localhost/", runScripts: "dangerously" });
   const w = dom.window;
@@ -343,7 +345,7 @@ test("update consent shows the changelog and confirming keeps the plugin enabled
     if (url.endsWith("dl.zip")) return { ok: true, arrayBuffer: async () => zipBytes };
     return { ok: true, arrayBuffer: async () => registryBytes };
   };
-  const dom = makeDom({ installed: [installedEntry()], fetchImpl }); // 1.0.0, enabled
+  const dom = makeDom({ installed: [installedEntry({ data: { theme: "dark" } })], fetchImpl }); // 1.0.0, enabled
   const w = dom.window;
   await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.4.0" });
 
@@ -358,4 +360,70 @@ test("update consent shows the changelog and confirming keeps the plugin enabled
   const stored = storeApi.load(w.localStorage);
   assert.equal(stored[0].manifest.version, "2.0.0");
   assert.equal(stored[0].enabled, true, "update preserved the enabled flag");
+  assert.deepEqual(stored[0].data, { theme: "dark" }, "update preserved private plugin data");
+});
+
+
+/* ---- v5.5.0 browsing polish and per-plugin storage management ---- */
+const cardNames = w => [...w.document.querySelectorAll("#plugins-marketplace article h3")].map(node => node.textContent.replace("official", ""));
+
+test("category tabs combine with search and sorting without mutating the registry", async () => {
+  const cached = {
+    fetchedAt: "2026-11-28T09:00:00.000Z",
+    entries: [
+      registryEntry({ id: "zulu", name: "Zulu", category: "tools", official: false }),
+      registryEntry({ id: "beta", name: "Beta", category: "diagnostics", official: true }),
+      registryEntry({ id: "alpha", name: "Alpha", category: "tools", official: false }),
+    ],
+  };
+  const dom = makeDom({ cache: cached });
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.5.0" });
+  assert.deepEqual(cardNames(w), ["Alpha", "Beta", "Zulu"]);
+
+  const diagnostics = w.document.querySelector('[data-category="diagnostics"]');
+  diagnostics.dispatchEvent(new w.Event("click"));
+  await tick();
+  assert.deepEqual(cardNames(w), ["Beta"]);
+  assert.equal(diagnostics.getAttribute("aria-pressed"), "true");
+
+  w.document.querySelector('[data-category=""]').dispatchEvent(new w.Event("click"));
+  const sort = w.document.getElementById("plugins-marketplace-sort");
+  sort.value = "official";
+  sort.dispatchEvent(new w.Event("change"));
+  await tick();
+  assert.deepEqual(cardNames(w), ["Beta", "Alpha", "Zulu"]);
+
+  const input = w.document.getElementById("plugins-marketplace-filter");
+  input.value = "alpha";
+  input.dispatchEvent(new w.Event("input"));
+  await tick();
+  assert.deepEqual(cardNames(w), ["Alpha"]);
+});
+
+test("plugin cards show package/data sizes and clear data only after consent", async () => {
+  const dom = makeDom({ installed: [installedEntry({ data: { theme: "dark", note: "saved" } })] });
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.5.0" });
+  assert.match(gridText(w), /Stored locally: .* package · .* plugin data \(2 keys\)/);
+  assert.equal(storeApi.load(w.localStorage)[0].data.theme, "dark");
+
+  gridButton(w, "Clear plugin data").dispatchEvent(new w.Event("click"));
+  await tick(); await tick();
+  assert.match(detailText(w), /Clear DTC Explainer data\?/);
+  assert.match(detailText(w), /permanently deletes/);
+  assert.equal(storeApi.load(w.localStorage)[0].data.note, "saved", "nothing changes before consent");
+  detailButton(w, "Cancel").dispatchEvent(new w.Event("click"));
+  await tick(); await tick();
+  assert.equal(storeApi.load(w.localStorage)[0].data.note, "saved");
+
+  gridButton(w, "Clear plugin data").dispatchEvent(new w.Event("click"));
+  await tick(); await tick();
+  detailButton(w, "Confirm — clear plugin data").dispatchEvent(new w.Event("click"));
+  await tick(); await tick();
+  const stored = storeApi.load(w.localStorage);
+  assert.equal(stored[0].data, undefined);
+  assert.equal(stored[0].enabled, true, "clearing data preserves the enabled choice");
+  assert.equal(gridButton(w, "Clear plugin data"), undefined, "empty data has no clear action");
+  assert.match(statusText(w), /data cleared.*remains installed/);
 });
