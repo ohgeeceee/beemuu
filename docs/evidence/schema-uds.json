@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://beemuu.com/evidence/schema-uds.json",
+  "title": "Beemuu UDS Evidence Pack",
+  "description": "Real-car UDS readDataByIdentifier capture with expected decoder output, for the v0.22 evidence program (update 3). One file per engine family: docs/evidence/<family>.uds.json. The companion CAN broadcast format lives in schema.json; this schema covers polled DID reads, the shape that retires [needs verification] markers in community/profiles/*.toml.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["profile", "param", "did", "decode", "expected", "result", "vehicle", "firmware", "adapter", "source", "captured_at"],
+    "properties": {
+      "profile": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$",
+        "description": "Community profile id the parameter belongs to (e.g. b58). Must match a community/profiles/<id>.toml profile."
+      },
+      "param": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$",
+        "description": "Parameter id within that profile (e.g. hpfp_rail)."
+      },
+      "did": {
+        "type": "string",
+        "pattern": "^0x[0-9A-Fa-f]{4}$",
+        "description": "The DID read, as a hex string (e.g. 0x44F0). Must equal the profile param's did: query."
+      },
+      "decode": {
+        "type": "string",
+        "minLength": 2,
+        "description": "Decode function the record claims (e.g. u16_tenths). Must equal the profile param's decode."
+      },
+      "request": {
+        "type": "string",
+        "description": "Human-readable request bytes sent (e.g. \"22 44 F0\"). Optional context; response is the normative capture."
+      },
+      "response": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "minItems": 4,
+        "description": "Full raw positive response, including the 0x62 service byte and DID echo (e.g. [0x62, 0x44, 0xF0, 0x01, 0x2C]). Required when result is pass."
+      },
+      "nrc": {
+        "type": "string",
+        "pattern": "^0x[0-9A-Fa-f]{2}$",
+        "description": "Negative response code instead of a positive response (e.g. 0x31 requestOutOfRange). A DID the car refuses is evidence too — record it with result fail or inconclusive."
+      },
+      "expected": {
+        "type": "object",
+        "required": ["value", "unit"],
+        "properties": {
+          "value": { "type": ["number", "boolean", "string"] },
+          "unit": { "type": "string", "minLength": 0 }
+        },
+        "description": "Decoded value the profile's decode MUST produce from this payload, and its unit. Units are part of the claim: a record without a unit cannot retire a marker."
+      },
+      "result": {
+        "type": "string",
+        "enum": ["pass", "fail", "inconclusive"],
+        "description": "pass = car answered and decoded value matched the known-good reference. fail = car refused the DID or the decode disagreed with the reference (keeps the marker on). inconclusive = captured but no trustworthy reference at capture time."
+      },
+      "vehicle": {
+        "type": "object",
+        "required": ["chassis"],
+        "properties": {
+          "vin": { "type": "string", "minLength": 17, "maxLength": 17 },
+          "wmi": { "type": "string", "minLength": 3, "maxLength": 3 },
+          "serial_last6": { "type": "string", "minLength": 6, "maxLength": 6 },
+          "engine": { "type": "string" },
+          "chassis": { "type": "string", "minLength": 2 }
+        },
+        "description": "Vehicle identification. Chassis is required (e.g. G20); VIN preferred, WMI+serial_last6 acceptable for privacy."
+      },
+      "firmware": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "ecu": { "type": "string" },
+          "hw": { "type": "string" },
+          "sw": { "type": "string" },
+          "integration_level": { "type": "string" }
+        },
+        "description": "Firmware identity of the answering ECU — at least one of sw / hw / integration_level. DID applicability can change across integration levels; a record without firmware identity cannot be reproduced."
+      },
+      "adapter": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["enet", "kdcan"] },
+          "cable": { "type": "string" },
+          "latency_timer_ms": { "type": "integer", "minimum": 1 }
+        },
+        "description": "Capture path. kind is required; K+DCAN records should carry latency_timer_ms (the repo invariant is 1 ms)."
+      },
+      "source": {
+        "type": "string",
+        "minLength": 5,
+        "description": "Provenance: who captured, with what tool, cross-checked against what reference (e.g. ISTA, INPA, known-good scanner)."
+      },
+      "captured_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "ISO 8601 timestamp of the capture."
+      },
+      "notes": {
+        "type": "string",
+        "description": "Capture conditions (engine warm/cold, idle/load) and anything a reviewer needs to reproduce."
+      }
+    }
+  }
+}
