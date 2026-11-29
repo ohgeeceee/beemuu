@@ -32,7 +32,7 @@
 |---|---|---|
 | Nov 30 – Dec 6 | Update 2 close-out: physical adapter health probe design note; real-cable recovery checklist (K+DCAN on E70, ENET on F/G) — both landed early (Nov 28, `docs/adapter-health-probe.md` + checklist staged) | Done Nov 28 — all eleven polling paths have a stated freshness story in `docs/connection-recovery.md` |
 | Dec 7 – 13 | Update 2 real-cable recovery pass on the bench car | Reconnect after cable pull recovers without app restart, or the failure is documented and surfaced |
-| Dec 14 – 20 | Update 3 open: hardware validation and coverage — evidence-record schema (chassis, firmware, adapter, parameter, units, result) | Schema reviewed against the existing `docs/evidence/` skeleton; no unverified coverage promoted |
+| Dec 14 – 20 | Update 3 open: hardware validation and coverage — evidence-record schema (chassis, firmware, adapter, parameter, units, result) — landed early (Nov 29, `docs/evidence/schema-uds.json` + validator + CI guard) | Schema reviewed against the existing `docs/evidence/` skeleton; no unverified coverage promoted |
 | Dec 21 – Jan 4 | Holiday pause. Community call for N52/N54/N62 bench reports (`docs/validation/n5x-real-car.md`, `n62-real-car.md`) | At least the call posted; reports are opportunistic, not gated |
 
 **Release candidate:** none. Update 2 closes into whatever version the

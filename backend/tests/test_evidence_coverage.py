@@ -9,6 +9,7 @@ ledger cannot silently rot as profiles evolve.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import tomllib
 from pathlib import Path
@@ -19,8 +20,18 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PROFILES_DIR = REPO_ROOT / "community" / "profiles"
 EVIDENCE_DIR = REPO_ROOT / "docs" / "evidence"
 LEDGER_PATH = EVIDENCE_DIR / "coverage.toml"
+PACK_VALIDATOR_PATH = REPO_ROOT / "scripts" / "validate_evidence_packs.py"
 MARKER = "needs verification"
 VALID_STATUS = {"gap", "evidence"}
+
+
+def _load_pack_validator():
+    spec = importlib.util.spec_from_file_location(
+        "validate_evidence_packs", PACK_VALIDATOR_PATH)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
 
 
 def _collect_markers() -> set[tuple[str, str]]:
@@ -94,6 +105,7 @@ def test_gap_entries_reference_defined_gaps(ledger):
 
 
 def test_evidence_entries_reference_real_packs(ledger):
+    pack_validator = _load_pack_validator()
     for e in ledger.get("entry", []):
         if e.get("status") == "evidence":
             pack = EVIDENCE_DIR / e.get("evidence", "")
@@ -102,6 +114,20 @@ def test_evidence_entries_reference_real_packs(ledger):
                 f"{e.get('evidence')!r} not found in docs/evidence/"
             )
             json.loads(pack.read_text(encoding="utf-8"))  # must parse
+            # Promotion discipline: a marker flips to evidence only on a
+            # real-car pass for that exact parameter — never on a fail or
+            # inconclusive capture, and never at the profile level ("*")
+            # where no single pack can prove a whole profile.
+            assert e["param"] != "*", (
+                f"{e['profile']}/*: profile-level markers are removed once "
+                "core params carry evidence, not promoted via one pack"
+            )
+            assert pack_validator.pack_has_passing_record(
+                pack, e["profile"], e["param"]
+            ), (
+                f"{e['profile']}/{e['param']}: pack {e.get('evidence')!r} "
+                "holds no result=pass record for this parameter"
+            )
 
 
 def test_gap_definitions_are_actionable(ledger):

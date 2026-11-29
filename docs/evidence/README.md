@@ -71,13 +71,50 @@ whose marker disappears fails, so the ledger cannot silently rot.
 
 Today every entry is a named gap — no profile DID has a real-car
 capture yet (`n55.example.json` is a simulator baseline for the CAN
-broadcast decoders, adjacent but not DID validation). The gap
-definitions name the record form that closes them: for UDS parameters,
-a `<family>.uds.json` pack of DID request, raw positive-response
-payload, expected decoded value and provenance; the schema extension
-for that form is part of the January beat. To close a gap: land the
-capture, flip the entry to `status = "evidence"`, and only then remove
-the marker from the profile label.
+broadcast decoders, adjacent but not DID validation). To close a gap:
+land the capture, flip the entry to `status = "evidence"`, and only
+then remove the marker from the profile label. The coverage guard
+enforces the promotion discipline: an evidence entry must point at a
+pack holding a `result = "pass"` record for that exact parameter —
+a fail or inconclusive capture keeps the marker on, and profile-level
+(`*`) markers are never promoted by a single pack.
+
+## UDS DID packs
+
+CAN broadcast packs (above) validate the decoders; UDS packs validate
+the polled parameters that carry the `[needs verification]` markers.
+One file per engine family: `docs/evidence/<family>.uds.json`, an array
+of DID read records per `schema-uds.json`:
+
+```json
+[
+  {
+    "profile": "b58",
+    "param": "hpfp_rail",
+    "did": "0x44F0",
+    "decode": "u16_tenths",
+    "request": "22 44 F0",
+    "response": [98, 68, 240, 4, 76],
+    "expected": { "value": 110.0, "unit": "bar" },
+    "result": "pass",
+    "vehicle": { "chassis": "G20", "engine": "B58" },
+    "firmware": { "sw": "08.14", "integration_level": "F020-21-03-500" },
+    "adapter": { "kind": "enet" },
+    "source": "real-car capture via ENET, cross-checked against ISTA",
+    "captured_at": "2026-12-14T10:30:00Z"
+  }
+]
+```
+
+Every record identifies chassis, firmware, adapter, parameter, units
+and result — the update-3 identity contract. `did` and `decode` must
+match the profile's own claims; `response` is the full raw positive
+response including the `0x62` service byte and DID echo. A DID the car
+refuses is evidence too: record the `nrc` with `result = "fail"` — it
+keeps the marker on with proof instead of silence.
+`scripts/validate_evidence_packs.py` checks all of this, cross-references
+each record against the profile it claims, and runs in CI via
+`backend/tests/test_evidence_packs.py`.
 
 ## Security
 
