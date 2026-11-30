@@ -100,6 +100,18 @@ class TestBootstrapAdminScript(unittest.TestCase):
 
     def test_script_exists_and_is_executable(self) -> None:
         self.assertTrue(SCRIPT.exists(), f"missing {SCRIPT}")
+        if os.name == "nt":
+            relative = SCRIPT.relative_to(REPO_ROOT).as_posix()
+            result = subprocess.run(
+                ["git", "ls-files", "--stage", relative],
+                cwd=str(REPO_ROOT), capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(
+                result.stdout.startswith("100755 "),
+                f"{SCRIPT} must have Git mode 100755, got {result.stdout!r}",
+            )
+            return
         mode = SCRIPT.stat().st_mode
         self.assertTrue(
             mode & stat.S_IXUSR,
