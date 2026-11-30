@@ -39,7 +39,23 @@ Do not label a cycle complete until its acceptance target is verified. Use
   the freshness story of all eleven UI polling paths. Remaining before the
   cycle closes: probe implementation (Tier B), automatic reconnect, and
   the bench pass itself.
-- Updates 3–10: acceptance targets above remain outstanding.
+- Update 3: the UDS evidence schema, validator, CI guard, and coverage ledger
+  have landed (`docs/evidence/`). Real-car captures and validation packs remain
+  outstanding; no unverified profile coverage has been promoted.
+- Update 4: the local diagnostic case workspace is implemented under Vehicle
+  Info. Versioned Garage-linked cases restore notes, selected fault reads,
+  guided checks, and session summaries after restart. Storage is bounded and
+  corrupt or future-version records are preserved rather than overwritten. See
+  [diagnostic-case-workspace.md](diagnostic-case-workspace.md).
+- Update 5: v3/v4 diagnostic analysis panels now expose a shared Evidence and
+  limitations view. It identifies replay versus current recordings, source
+  records, channels, sample ranges, rejected rows, and missing evidence. It
+  explicitly states when capture-time freshness was not retained.
+- Update 6: repair comparisons save fresh live values with each scan and report
+  matched, mismatched, partial, or insufficient operating-condition evidence.
+  Cold/warm coolant mismatches and incompatible units are visible warnings;
+  the result remains an evidence comparison, never a repair verdict.
+- Updates 7–10: acceptance targets above remain outstanding.
 
 Follow-up baseline finding: resolved 2026-11-27 — the About modal in
 `src/index.html` now shows the current version and the correct

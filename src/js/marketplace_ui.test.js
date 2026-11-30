@@ -232,7 +232,15 @@ const SIDE_ZIP = () => buildZip({
   "main.js": "export function activate() {}",
   "README.md": "# Side Demo",
 });
-const flush = () => new Promise(resolve => setTimeout(resolve, 50));
+const until = async (check, timeoutMs = 3000) => {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try { return check(); } catch (error) { lastError = error; }
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  throw lastError;
+};
 
 function pickFile(w, bytes, name) {
   const input = w.document.getElementById("plugins-marketplace-sideload");
@@ -250,18 +258,16 @@ test("sideload consent is explicit about the unverified source; confirm installs
 
   const bytes = SIDE_ZIP();
   pickFile(w, bytes, "side-demo.zip");
-  await flush();
+  await until(() => assert.match(detailText(w), /Unverified source/));
 
-  assert.match(detailText(w), /Unverified source/);
   const expectedSha = await zipApi.sha256Hex(bytes);
   assert.ok(detailText(w).includes(expectedSha), "consent shows the full local SHA-256");
   assert.match(detailText(w), /Side Demo 0\.1\.0/);
   assert.deepEqual(storeApi.load(w.localStorage), [], "nothing stored before consent");
 
   detailButton(w, "Confirm install").dispatchEvent(new w.Event("click"));
-  await flush(); await flush();
+  await until(() => assert.equal(storeApi.load(w.localStorage).length, 1));
   const stored = storeApi.load(w.localStorage);
-  assert.equal(stored.length, 1);
   assert.equal(stored[0].manifest.id, "side-demo");
   assert.equal(stored[0].enabled, false, "sideloaded plugins start disabled");
   assert.equal(stored[0].sha256, expectedSha);
@@ -274,8 +280,7 @@ test("sideload refuses an archive with no plugin.json and stores nothing", async
   const w = dom.window;
   await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.3.0" });
   pickFile(w, buildZip({ "main.js": "x" }), "broken.zip");
-  await flush();
-  assert.match(statusText(w), /Sideload failed: Archive has no plugin\.json/);
+  await until(() => assert.match(statusText(w), /Sideload failed: Archive has no plugin\.json/));
   assert.deepEqual(storeApi.load(w.localStorage), []);
   assert.equal(detailText(w), "");
 });
@@ -285,9 +290,9 @@ test("sideload cancel leaves storage untouched", async () => {
   const w = dom.window;
   await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.3.0" });
   pickFile(w, SIDE_ZIP(), "side-demo.zip");
-  await flush();
+  await until(() => assert.ok(detailButton(w, "Cancel")));
   detailButton(w, "Cancel").dispatchEvent(new w.Event("click"));
-  await flush();
+  await until(() => assert.match(statusText(w), /Sideload cancelled/));
   assert.deepEqual(storeApi.load(w.localStorage), []);
   assert.match(statusText(w), /Sideload cancelled/);
 });
@@ -350,15 +355,13 @@ test("update consent shows the changelog and confirming keeps the plugin enabled
   await w.mountBeemuuMarketplace({ host: {}, appVersion: "5.4.0" });
 
   gridButton(w, "Update").dispatchEvent(new w.Event("click"));
-  await flush();
-  assert.match(detailText(w), /What's new in 2\.0\.0/);
+  await until(() => assert.match(detailText(w), /What's new in 2\.0\.0/));
   assert.match(detailText(w), /clearer fault-code explanations and German translations/);
   assert.match(detailText(w), /enable\/disable choice is kept/);
 
   detailButton(w, "Confirm — replace installed plugin").dispatchEvent(new w.Event("click"));
-  await flush(); await flush();
+  await until(() => assert.equal(storeApi.load(w.localStorage)[0].manifest.version, "2.0.0"));
   const stored = storeApi.load(w.localStorage);
-  assert.equal(stored[0].manifest.version, "2.0.0");
   assert.equal(stored[0].enabled, true, "update preserved the enabled flag");
   assert.deepEqual(stored[0].data, { theme: "dark" }, "update preserved private plugin data");
 });

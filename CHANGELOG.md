@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add Garage-linked diagnostic cases with restart-safe notes, fault captures,
+  guided-check restore, and bounded session summaries.
+- Add expandable evidence and limitation summaries to v3/v4 diagnostic analysis
+  panels, including source channels, sample ranges, rejected rows, and gaps.
+- Capture fresh operating conditions with repair comparisons and warn about
+  cold/warm, tolerance, unit, and missing-evidence mismatches.
+- Preserve corrupt or unsupported diagnostic-case stores instead of replacing
+  them, and report unreadable pending repair baselines without changing saved
+  comparisons.
+
 ## [5.5.0] — 2026-11-28
 
 # BeeEmUu v5.5.0 — Marketplace Polish

@@ -74,7 +74,8 @@ test("the app manifests, changelog and README agree with the site release", () =
   assert.equal(JSON.parse(read("src-tauri/tauri.conf.json")).version, SEMVER, "tauri.conf.json version");
   const cargo = read("src-tauri/Cargo.toml").match(/^version = "([^"]+)"/m);
   assert.ok(cargo && cargo[1] === SEMVER, `Cargo.toml version = ${SEMVER}`);
-  assert.ok(read("src-tauri/Cargo.lock").includes(`name = "beeemuu"\nversion = "${SEMVER}"`), "Cargo.lock version");
+  const lock = read("src-tauri/Cargo.lock").replace(/\r\n/g, "\n");
+  assert.ok(lock.includes(`name = "beeemuu"\nversion = "${SEMVER}"`), "Cargo.lock version");
   assert.ok(read("CHANGELOG.md").includes(`## [${SEMVER}]`), `CHANGELOG has a ${SEMVER} section`);
   assert.ok(read("README.md").includes(CURRENT_RELEASE), "README badge names the release");
 });

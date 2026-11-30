@@ -47,6 +47,20 @@ function pill(kind, label) {
 }
 function bridge() { return window.beeemuuV3 || null; }
 
+function evidenceFor(body, title) {
+  const api = window.beeemuuAnalysisEvidence;
+  return api && typeof api.attach === "function" ? api.attach(body, title) : () => {};
+}
+function publishSeries(publish, series, title, missing = []) {
+  const api = window.beeemuuAnalysisEvidence;
+  const b = bridge();
+  if (api) publish(api.seriesEvidence(series, { title, replay: !!(b && b.isReplay()), missing }));
+}
+function publishRecords(publish, options) {
+  const api = window.beeemuuAnalysisEvidence;
+  if (api) publish(api.recordEvidence(options));
+}
+
 /* ================================================================== *
  * 1. Misfire Pattern Recognition — reads the live log session
  * ================================================================== */
@@ -55,20 +69,26 @@ function mountMisfire() {
   const btn = $("v3-misfire-run");
   const api = window.beeemuuMisfirePatterns;
   if (!body || !api) return;
+  const publishEvidence = evidenceFor(body, "Misfire pattern recognition");
 
   function run() {
     const b = bridge();
     const series = b ? b.logSeries() : null;
     if (!series || typeof series.forEach !== "function" || series.size === 0) {
+      publishRecords(publishEvidence, { title: "Misfire pattern recognition", source: "No log loaded", missing: ["A recorded drive with per-cylinder misfire counters"] });
       muted(body, "No log data yet. Start a recording that includes per-cylinder misfire counters, then run this analysis.");
       return;
     }
     const events = api.collectEvents(series, { startId: "engineStart" });
     const result = api.analyze(events);
+    const foundChannels = api.misfireChannels(series);
+    publishSeries(publishEvidence, series, "Misfire pattern recognition", foundChannels.length
+      ? (result.total_events ? [] : ["Misfire channels are present but none incremented"])
+      : ["No per-cylinder misfire channels in this log"]);
     clear(body);
 
     if (!result.total_events) {
-      const found = api.misfireChannels(series).length;
+      const found = foundChannels.length;
       muted(body, found
         ? `Found ${found} misfire channel(s) in this log, but none incremented. Nothing to correlate.`
         : "This log contains no per-cylinder misfire channels. Record with misfire counters enabled.");
@@ -109,6 +129,7 @@ function mountDrift() {
   const body = $("v3-drift-body");
   const api = window.beeemuuAdaptationDrift;
   if (!body || !api) return;
+  const publishEvidence = evidenceFor(body, "Adaptation drift");
 
   let history = {};
   try {
@@ -141,6 +162,14 @@ function mountDrift() {
   function render() {
     const thresholds = history.__thresholds || {};
     const ids = Object.keys(history).filter(k => k !== "__thresholds");
+    const observations = ids.flatMap(id => Array.isArray(history[id]) ? history[id] : []);
+    const times = observations.map(item => Number(item.t)).filter(time => Number.isFinite(time) && Number.isFinite(new Date(time).getTime())).sort((a, b) => a - b);
+    publishRecords(publishEvidence, {
+      title: "Adaptation drift", source: "Locally saved manual readings", records: observations.length,
+      timeWindow: times.length ? { start: new Date(times[0]).toISOString(), end: new Date(times[times.length - 1]).toISOString(), unit: "" } : null,
+      missing: ids.filter(id => !Array.isArray(history[id]) || history[id].length < 3).map(id => `${id}: fewer than three readings`),
+      notes: ["Trends use only these manually recorded values; a prediction is not a validated future fault probability."],
+    });
     clear(body);
     if (!ids.length) {
       muted(body, "Record a reading after each service. Three readings on the same parameter is the minimum before the tracker will call a trend.");
@@ -215,11 +244,13 @@ function mountFingerprint() {
   const btn = $("v3-fingerprint-run");
   const api = window.beeemuuTuningFingerprint;
   if (!body || !api) return;
+  const publishEvidence = evidenceFor(body, "Tuning fingerprint");
 
   function run() {
     const b = bridge();
     const series = b ? b.logSeries() : null;
     if (!series || typeof series.forEach !== "function" || series.size === 0) {
+      publishRecords(publishEvidence, { title: "Tuning fingerprint", source: "No log loaded", missing: ["A recorded drive from idle through higher load"] });
       muted(body, "No log data. Record a drive that covers idle through full load — a short log cannot speak for a calibration.");
       return;
     }
@@ -229,6 +260,7 @@ function mountFingerprint() {
     const state = window.beeemuuSignalLibraryIndex;
     const baselines = state && state.baselines ? state.baselines : null;
     if (!baselines || !Object.keys(baselines).length) {
+      publishRecords(publishEvidence, { title: "Tuning fingerprint", source: "Current recorded log", missing: ["A community-contributed stock baseline for this engine"] });
       muted(body, "No stock baseline is installed for this engine yet. Baselines are community-contributed; until one exists there is nothing to compare against, and this panel will not guess. The Signal Library shows which signals have a baseline.");
       return;
     }
@@ -259,10 +291,12 @@ function mountFingerprint() {
       if (rows.length) logs[id] = rows;
     }
     if (!Object.keys(logs).length) {
+      publishSeries(publishEvidence, series, "Tuning fingerprint", ["No samples with RPM, load, and a baseline channel inside a comparison grid"]);
       muted(body, "This log has no samples inside a baseline's rpm/load grid. Record a wider drive.");
       return;
     }
     const report = api.analyze(baselines, logs);
+    publishSeries(publishEvidence, series, "Tuning fingerprint", Object.keys(baselines).filter(id => !logs[id]).map(id => `${id}: no samples joined to RPM and load`));
     clear(body);
     body.append(el("p", report.note, "muted v3-note"));
     for (const d of report.divergences) {
@@ -295,6 +329,7 @@ function mountFlashAudit() {
   const invoke = window.__TAURI__ && window.__TAURI__.core
     ? window.__TAURI__.core.invoke : null;
   if (!body || !api || !invoke) return;
+  const publishEvidence = evidenceFor(body, "Flash history audit");
 
   async function load() {
     let files = [];
@@ -318,6 +353,11 @@ function mountFlashAudit() {
     }
 
     clear(body);
+    publishRecords(publishEvidence, {
+      title: "Flash history audit", source: "Session snapshots in the exports folder", records: snapshots.length,
+      missing: snapshots.length < 2 ? ["At least two readable session snapshots are required"] : [],
+      notes: ["Unreadable or non-session exports are excluded. Programming events are inferred only across the snapshots available here."],
+    });
     if (snapshots.length < 2) {
       muted(body, `Found ${snapshots.length} diagnostic snapshot(s). Programming history needs at least two, taken at least an hour apart — export a session snapshot now and again after your next drive.`);
       return;
@@ -493,9 +533,15 @@ function mountSymptom() {
   const btn = $("v3-symptom-run");
   const api = window.beeemuuSymptomIndex;
   if (!body || !api) return;
+  const publishEvidence = evidenceFor(body, "Symptom index");
 
   function run() {
     const result = api.diagnose(input ? input.value : "");
+    publishRecords(publishEvidence, {
+      title: "Symptom index", source: "Bundled symptom index and the entered description", records: result.matched.length,
+      missing: result.matched.length ? [] : ["No bundled symptom description matched the query"],
+      notes: ["Candidate codes and components are prompts for investigation, not a confirmed diagnosis."],
+    });
     clear(body);
     if (!result.matched.length) {
       body.append(el("p", result.note, "muted"));
@@ -686,6 +732,7 @@ function mountFaultTimeline() {
   const timeline = window.BeemuuFaultTimeline;
   const history = window.beeemuuDtcHistory;
   if (!body || !button || !timeline || !history) return;
+  const publishEvidence = evidenceFor(body, "Recorded fault history");
 
   async function refresh() {
     clear(body);
@@ -695,11 +742,17 @@ function mountFaultTimeline() {
       const state = garage && typeof garage.read === "function" ? garage.read(localStorage) : null;
       const vehicle = state && state.vehicles.find(item => item.id === state.activeId);
       if (!vehicle || !vehicle.vin) {
+        publishRecords(publishEvidence, { title: "Recorded fault history", source: "Local DTC history", missing: ["A selected Garage vehicle with a VIN"] });
         muted(body, "Select a vehicle with a known VIN in the garage to view its recorded fault history.");
         return;
       }
       const summary = await history.queryDtcHistory(vehicle.vin, null);
       const rows = timeline.buildTimeline(summary && summary.entries);
+      publishRecords(publishEvidence, {
+        title: "Recorded fault history", source: "Locally recorded DTC reads for the selected Garage vehicle", records: rows.length,
+        missing: rows.length ? [] : ["No fault reads have been recorded for this vehicle"],
+        notes: ["These are historical reads, not current fault status. Empty DTC reads are not recorded by the existing history policy."],
+      });
       clear(body);
       if (!rows.length) {
         muted(body, "No recorded fault reads were found for this vehicle. Enable Record history when reading faults to build a timeline.");

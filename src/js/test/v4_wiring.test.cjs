@@ -89,9 +89,10 @@ test("the panel file reads no engine global that is never loaded", () => {
   const re = /window\.(beeemuu[A-Za-z0-9]+)/g;
   let m;
   while ((m = re.exec(UI)) !== null) read_globals.add(m[1]);
-  // beeemuuV4/V3 are the data bridge (tested separately below) and beeemuuV4UI
-  // is this file's own export, so none of them is an engine global.
-  const bridgeNames = new Set(["beeemuuV4", "beeemuuV3", "beeemuuV4UI"]);
+  // beeemuuV4/V3 are the data bridge (tested separately below), beeemuuV4UI
+  // is this file's own export, and beeemuuAnalysisEvidence is the shared
+  // source-summary renderer, so none of them is an analysis engine global.
+  const bridgeNames = new Set(["beeemuuV4", "beeemuuV3", "beeemuuV4UI", "beeemuuAnalysisEvidence"]);
   const unexplained = [...read_globals].filter(
     (g) => !bridgeNames.has(g) && !ENGINES.some((e) => e.global === g)
   );

@@ -175,6 +175,26 @@
     }
   }
 
+  function evidenceFor(body, title) {
+    var api = window.beeemuuAnalysisEvidence;
+    return api && typeof api.attach === "function" ? api.attach(body, title) : function () {};
+  }
+
+  function publishSeries(publish, series, title, missing) {
+    var api = window.beeemuuAnalysisEvidence;
+    var b = bridge();
+    if (api) publish(api.seriesEvidence(series, {
+      title: title,
+      replay: !!(b && b.isReplay && b.isReplay()),
+      missing: missing || [],
+    }));
+  }
+
+  function publishRecords(publish, options) {
+    var api = window.beeemuuAnalysisEvidence;
+    if (api) publish(api.recordEvidence(options));
+  }
+
   function num(v, digits) {
     if (typeof v !== "number" || !isFinite(v)) return null;
     return digits ? v.toFixed(digits) : String(Math.round(v));
@@ -339,6 +359,7 @@
     var run = $("v4-signal-run");
     var body = $("v4-signal-body");
     if (!run || !body) return;
+    var publishEvidence = evidenceFor(body, "Signal integrity");
 
     function render() {
       var api = window.beeemuuSignalQuality;
@@ -347,10 +368,12 @@
       }
       var series = seriesOf();
       if (!series || typeof series.forEach !== "function" || !series.size) {
+        publishRecords(publishEvidence, { title: "Signal integrity", source: "No log loaded", missing: ["A recorded log with at least one channel"] });
         clear(body);
         return muted(body, "No log is loaded. Capture or open a log, then run the check again.");
       }
       var result = api.analyze(series);
+      publishSeries(publishEvidence, series, "Signal integrity");
       clear(body);
       var s = result.summary || {};
       var head = card(
@@ -413,6 +436,7 @@
     var run = $("v4-cycle-run");
     var body = $("v4-cycle-body");
     if (!run || !body) return;
+    var publishEvidence = evidenceFor(body, "Drive cycles");
 
     function render() {
       var api = window.beeemuuDriveCycle;
@@ -421,10 +445,12 @@
       }
       var series = seriesOf();
       if (!series || typeof series.forEach !== "function" || !series.size) {
+        publishRecords(publishEvidence, { title: "Drive cycles", source: "No log loaded", missing: ["A recorded log with engine or vehicle-speed data"] });
         clear(body);
         return muted(body, "No log is loaded. Capture a drive or open a log, then segment it.");
       }
       var result = api.analyze(series);
+      publishSeries(publishEvidence, series, "Drive cycles", result.reason ? [result.reason] : []);
       clear(body);
       var s = result.summary || {};
       if (result.reason) {
@@ -487,6 +513,7 @@
     var input = $("v4-fleet-input");
     var body = $("v4-fleet-body");
     if (!run || !input || !body) return;
+    var publishEvidence = evidenceFor(body, "Fleet board");
 
     var saved = store(STORE.fleet);
     if (saved && typeof saved.text === "string") input.value = saved.text;
@@ -505,6 +532,11 @@
       }
       store(STORE.fleet, { text: input.value });
       var parsed = parseFleet(input.value);
+      publishRecords(publishEvidence, {
+        title: "Fleet board", records: parsed.vehicles.length,
+        missing: parsed.errors.concat(parsed.vehicles.some(function (vehicle) { return !vehicle.service_intervals.length; }) ? ["Some vehicles have no service interval; their service status is not graded"] : []),
+        notes: ["Only the parsed records in the text area contribute to these grades."],
+      });
       clear(body);
       errorBox(body, parsed.errors);
       if (!parsed.vehicles.length) {
@@ -562,6 +594,7 @@
     var input = $("v4-prov-input");
     var body = $("v4-prov-body");
     if (!run || !input || !body) return;
+    var publishEvidence = evidenceFor(body, "History provenance");
 
     var saved = store(STORE.provenance);
     if (saved && typeof saved.text === "string") input.value = saved.text;
@@ -573,6 +606,11 @@
       }
       store(STORE.provenance, { text: input.value });
       var parsed = parseProvenance(input.value);
+      publishRecords(publishEvidence, {
+        title: "History provenance", records: parsed.entries.length, missing: parsed.errors,
+        timeWindow: parsed.entries.length ? { start: parsed.entries[0].date, end: parsed.entries[parsed.entries.length - 1].date, unit: "" } : null,
+        notes: ["Verdicts describe only the entered service records; missing receipts or gaps outside this range cannot be ruled out."],
+      });
       clear(body);
       errorBox(body, parsed.errors);
       if (!parsed.entries.length) {
@@ -620,6 +658,7 @@
     var run = $("v4-sensor-run");
     var body = $("v4-sensor-body");
     if (!run || !body) return;
+    var publishEvidence = evidenceFor(body, "Sensor cross-check");
 
     function render() {
       var api = window.beeemuuSensorPlausibility;
@@ -628,10 +667,14 @@
       }
       var series = seriesOf();
       if (!series || typeof series.forEach !== "function" || !series.size) {
+        publishRecords(publishEvidence, { title: "Sensor cross-check", source: "No log loaded", missing: ["A recorded log with at least two related channels"] });
         clear(body);
         return muted(body, "No log is loaded. The cross-check needs at least two related channels.");
       }
       var result = api.analyze(series);
+      publishSeries(publishEvidence, series, "Sensor cross-check", (result.checks || []).filter(function (check) {
+        return check.verdict === "unknown";
+      }).map(function (check) { return check.id + ": not measurable from this log"; }));
       clear(body);
       var s = result.summary || {};
       var head = card(
@@ -689,6 +732,7 @@
     var input = $("v4-opinion-input");
     var body = $("v4-opinion-body");
     if (!run || !input || !body) return;
+    var publishEvidence = evidenceFor(body, "Community opinion");
 
     var saved = store(STORE.opinion);
     if (saved && typeof saved.text === "string") input.value = saved.text;
@@ -700,6 +744,13 @@
       }
       store(STORE.opinion, { text: input.value });
       var parsed = parseOpinions(input.value);
+      var opinionDates = parsed.opinions.map(function (opinion) { return opinion.date; }).sort();
+      publishRecords(publishEvidence, {
+        title: "Community opinion", records: parsed.opinions.length,
+        missing: parsed.errors.concat(parsed.opinions.length < OPINION_QUORUM ? ["Fewer than " + OPINION_QUORUM + " valid opinions; no quorum"] : []),
+        timeWindow: opinionDates.length ? { start: opinionDates[0], end: opinionDates[opinionDates.length - 1], unit: "" } : null,
+        notes: ["This weighs the entered opinions; it does not independently verify a repair."],
+      });
       clear(body);
       errorBox(body, parsed.errors);
       if (!parsed.opinions.length) {
@@ -770,6 +821,7 @@
     var input = $("v4-plugin-input");
     var body = $("v4-plugin-body");
     if (!run || !input || !body) return;
+    var publishEvidence = evidenceFor(body, "Plugin capability review");
 
     var saved = store(STORE.plugin);
     if (saved && typeof saved.text === "string") input.value = saved.text;
@@ -786,9 +838,15 @@
       try {
         manifest = JSON.parse(input.value);
       } catch (e) {
+        publishRecords(publishEvidence, { title: "Plugin capability review", source: "Manifest in the text area", missing: ["Valid JSON"] });
         return body.appendChild(dead("that is not valid JSON: " + e.message));
       }
       var check = api.validateManifest(manifest);
+      publishRecords(publishEvidence, {
+        title: "Plugin capability review", source: "Manifest in the text area", records: 1,
+        missing: check.ok ? [] : check.errors,
+        notes: ["This is a local policy preview, not proof that a package has been installed or granted access."],
+      });
       if (!check.ok) {
         var bad = el("div", null, "v3-card v3-danger");
         bad.appendChild(el("div", "This manifest is not installable", "v3-card-title"));
