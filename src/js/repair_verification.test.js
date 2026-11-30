@@ -34,4 +34,41 @@ test("repair checks require both scans and never claim a repair verdict", () => 
   const item = repair.buildRepairCheck({ vehicleId: "car-1", before: { dtcs: [] }, after: { dtcs: [] } });
   assert.equal(item.vehicleId, "car-1");
   assert.equal(item.assessment, "evidence-comparison-only");
+  assert.equal(item.conditions.status, "insufficient");
+});
+
+test("operating conditions flag a cold baseline and warm follow-up", () => {
+  const result = repair.compareConditions(
+    [{ id: "coolant", value: 20, unit: "C" }, { id: "rpm", value: 800, unit: "rpm" }],
+    [{ id: "coolant", value: 90, unit: "°C" }, { id: "rpm", value: 850, unit: "rpm" }],
+  );
+  assert.equal(result.status, "mismatched");
+  assert.equal(result.comparable, false);
+  assert.match(result.mismatches[0], /cold\/warm boundary/);
+  assert.match(result.summary, /not a like-for-like/);
+});
+
+test("operating conditions use units and tolerances instead of exact equality", () => {
+  const matched = repair.compareConditions(
+    [{ id: "coolant", value: 88, unit: "C" }, { id: "batteryVoltage", value: 13.8, unit: "V" }],
+    [{ id: "coolant", value: 94, unit: "°C" }, { id: "battery_voltage", value: 14.2, unit: "v" }],
+  );
+  assert.equal(matched.status, "matched");
+  assert.equal(matched.pairs, 2);
+  const incompatible = repair.compareConditions(
+    [{ id: "coolant", value: 88, unit: "C" }],
+    [{ id: "coolant", value: 190, unit: "F" }],
+  );
+  assert.equal(incompatible.status, "insufficient");
+  assert.match(incompatible.missing[0], /inconsistent|unsupported/);
+});
+
+test("partial operating evidence stays partial even when available channels match", () => {
+  const result = repair.compareConditions(
+    [{ id: "coolant", value: 90, unit: "C" }, { id: "rpm", value: 800, unit: "rpm" }],
+    [{ id: "coolant", value: 91, unit: "C" }],
+  );
+  assert.equal(result.status, "partial");
+  assert.equal(result.comparable, true);
+  assert.match(result.missing[0], /Engine speed/);
 });

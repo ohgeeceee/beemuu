@@ -390,6 +390,22 @@
           <p id="garage-status" class="muted" role="status" aria-live="polite"></p>
           <div id="garage-list" class="garage-list" role="list" aria-label="Vehicles in my garage"><p class="muted">Add a vehicle after reading its VIN, or create a manual record.</p></div>
         </div>
+        <div class="panel case-panel" style="margin-top:12px">
+          <div class="panel-head"><span>Diagnostic cases</span><span><button id="case-remove" class="btn btn-small btn-danger" type="button" disabled>Delete case</button></span></div>
+          <p class="case-hint muted">Keep notes, fault reads, guided checks, and session summaries together on this device. Saving does not reconnect to the vehicle or upload data.</p>
+          <div class="case-create"><input id="case-title" type="text" maxlength="120" placeholder="New investigation name" aria-label="New diagnostic case name"><button id="case-create" class="btn btn-small" type="button">New case</button></div>
+          <div class="case-select-row"><label for="case-select">Open case</label><select id="case-select" disabled><option>Select a Garage vehicle first</option></select></div>
+          <label class="case-notes-label" for="case-notes">Investigation notes</label>
+          <textarea id="case-notes" maxlength="10000" rows="4" placeholder="Symptoms, measurements, parts, and next steps" disabled></textarea>
+          <div class="case-actions">
+            <button id="case-save-notes" class="btn btn-small" type="button" disabled>Save notes</button>
+            <button class="btn btn-small" type="button" data-case-evidence="faults" disabled>Save current faults</button>
+            <button class="btn btn-small" type="button" data-case-evidence="check" disabled>Save guided check</button>
+            <button class="btn btn-small" type="button" data-case-evidence="snapshot" disabled>Save session summary</button>
+          </div>
+          <p id="case-status" class="muted" role="status" aria-live="polite"></p>
+          <div id="case-list" class="case-list" role="list" aria-label="Evidence saved in the open diagnostic case"></div>
+        </div>
         <div class="panel repair-check-panel" style="margin-top:12px">
           <div class="panel-head"><span>Repair verification</span><span><button id="repair-capture-baseline" class="btn btn-small" disabled>Capture baseline</button><button id="repair-capture-followup" class="btn btn-small" disabled>Capture follow-up</button></span></div>
           <div class="repair-check-create"><input id="repair-note" type="text" maxlength="300" placeholder="What repair or change are you checking?" aria-label="Repair note"></div>
@@ -1128,7 +1144,9 @@
   <script src="js/opinion_consensus.js"></script>
   <script src="js/plugin_capabilities.js"></script>
   <script src="js/plugin_capability_bridge.js"></script>
+  <script src="js/analysis_evidence.js"></script>
   <script src="js/garage.js"></script>
+  <script src="js/diagnostic_cases.js"></script>
   <script src="js/repair_verification.js"></script>
   <script src="js/plugins_registry_client.js"></script>
   <!-- Generated from community/profiles/*.toml by scripts/gen_signal_index.py.
@@ -1139,6 +1157,7 @@
   <script src="js/main.js"></script>
   <script src="js/auto_update.bundle.js"></script>
   <script src="js/garage_boot.js"></script>
+  <script src="js/diagnostic_cases_boot.js"></script>
   <script src="js/repair_verification_boot.js"></script>
   <script src="js/v3_ui.js"></script>
   <script src="js/v4_ui.js"></script>

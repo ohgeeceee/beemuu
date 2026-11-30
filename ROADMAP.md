@@ -6,7 +6,7 @@ promised in any order — contributors are welcome to grab anything marked
 
 ## Current baseline and next updates
 
-Current source version: **v5.0.0** (2026-10-15). Historical cycle sections
+Current source version: **v5.5.0** (2026-11-28). Historical cycle sections
 below retain their original planning context; an older "planned" or
 "in progress" label does not override the later shipped cycle tables.
 See [feature status](docs/feature-status.md) for the audited boundaries and

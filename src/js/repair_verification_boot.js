@@ -18,7 +18,9 @@
     if (!selectedVehicle || window.BeemuuGarage.normalizeVin(selectedVehicle.vin) !== currentVin) return null;
     const selectedAddress = app.vehicleAddress?.();
     const selectedDtcs = app.dtcs?.() || [];
-    return { capturedAt: new Date().toISOString(), vehicleId: selectedVehicleId, modules: modules.map(m => ({
+    return { capturedAt: new Date().toISOString(), vehicleId: selectedVehicleId, values: (app.liveValues?.() || []).map(value => ({
+      id: value.id, label: value.label || value.id, value: value.value, unit: value.unit || "",
+    })), modules: modules.map(m => ({
       name: m.name || "Unknown module", address: m.address ?? m.addr ?? null,
       dtcs: (Array.isArray(m.dtcs) ? m.dtcs : (m.address === selectedAddress ? selectedDtcs : [])).map(d => ({ ...d, address: d.address ?? m.address ?? m.addr })),
     })) };
@@ -34,6 +36,19 @@
       detail.textContent = `${new Date(check.createdAt).toLocaleString()} · baseline ${new Date(check.before?.capturedAt || 0).toLocaleString()} · follow-up ${new Date(check.after?.capturedAt || 0).toLocaleString()} · ${faults.cleared?.length || 0} no longer reported · ${faults.remaining?.length || 0} still reported · ${faults.newFaults?.length || 0} newly reported`;
       const disclaimer = document.createElement("p"); disclaimer.className = "muted"; disclaimer.textContent = "Comparison of saved scans only; this does not confirm a repair or clear faults.";
       card.append(title, detail);
+      const conditions = check.conditions || { status: "insufficient", summary: "This older comparison has no saved operating conditions.", mismatches: [], missing: [] };
+      const conditionBox = document.createElement("div");
+      conditionBox.className = `repair-condition is-${conditions.status || "insufficient"}`;
+      const conditionTitle = document.createElement("strong");
+      conditionTitle.textContent = conditions.status === "mismatched" ? "Operating conditions differ"
+        : conditions.status === "matched" ? "Operating conditions compared"
+          : conditions.status === "partial" ? "Operating-condition evidence is partial" : "Operating conditions cannot be compared";
+      const conditionSummary = document.createElement("p"); conditionSummary.textContent = conditions.summary;
+      conditionBox.append(conditionTitle, conditionSummary);
+      for (const warning of [...(conditions.mismatches || []), ...(conditions.missing || [])]) {
+        const row = document.createElement("p"); row.textContent = warning; conditionBox.append(row);
+      }
+      card.append(conditionBox);
       for (const [label, rows] of [["No longer reported", faults.cleared], ["Still reported", faults.remaining], ["Newly reported", faults.newFaults]]) {
         if (!Array.isArray(rows) || !rows.length) continue;
         const group = document.createElement("p");
@@ -49,19 +64,23 @@
     if (!scan) { status.textContent = "Run a vehicle test and read fault memory first."; return; }
     if (!scan.vehicleId) { status.textContent = "Select or add this vehicle in My Garage before saving a repair check."; return; }
     localStorage.setItem(PENDING, JSON.stringify(scan));
-    status.textContent = `Baseline captured for the selected garage vehicle at ${new Date(scan.capturedAt).toLocaleTimeString()}. Complete the repair, run another scan, then capture the follow-up.`;
+    status.textContent = `Baseline captured for the selected garage vehicle at ${new Date(scan.capturedAt).toLocaleTimeString()}. ${scan.values.length ? `${scan.values.length} fresh live value(s) saved for operating-condition comparison.` : "No fresh live values were available; the operating-condition comparison will be limited."} Complete the repair, run another scan, then capture the follow-up.`;
   });
   document.getElementById("repair-capture-followup")?.addEventListener("click", () => {
     const scan = current();
     if (!scan) { status.textContent = "Run a vehicle test and read fault memory first."; return; }
-    const before = JSON.parse(localStorage.getItem(PENDING) || "null");
+    let before = null;
+    try { before = JSON.parse(localStorage.getItem(PENDING) || "null"); }
+    catch (_) { status.textContent = "The saved baseline is unreadable. Capture a new baseline before the follow-up; saved comparisons were not changed."; return; }
     if (!before) { status.textContent = "Capture a baseline scan first."; return; }
     if (before.vehicleId !== scan.vehicleId || !scan.vehicleId) { status.textContent = "The baseline and follow-up must use the same selected garage vehicle."; return; }
     const note = document.getElementById("repair-note")?.value || "";
     try {
       const check = api.buildRepairCheck({ vehicleId: scan.vehicleId, note, before, after: scan });
       const rows = saved(); rows.push(check); localStorage.setItem(SAVED, JSON.stringify(rows)); localStorage.removeItem(PENDING);
-      status.textContent = "Follow-up comparison saved locally. Review the counts below; they describe scan evidence, not a repair verdict.";
+      status.textContent = check.conditions.status === "mismatched"
+        ? "Comparison saved with an operating-condition mismatch. Review the warning below; the fault changes are not like-for-like evidence."
+        : "Follow-up comparison saved locally. Review the condition evidence and fault counts below; they describe scans, not a repair verdict.";
       render();
     } catch (e) { status.textContent = e.message || String(e); }
   });

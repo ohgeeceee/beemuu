@@ -26,6 +26,7 @@ let livePeakState = {};
 let unlockStates = new Map(); // address -> bool
 let secCountdown = null; // interval id for NRC 0x37 retry countdown
 let lastDtcs = []; // cached DTCs for CSV export
+let lastLiveValues = []; // latest successful live-data sweep; stale channels are filtered by the bridge
 const profileThemes = {}; // profile id -> gauge colour overrides from [profile.theme]
 let workspaceState = {}; // persisted UI prefs — single source of truth (js/workspace.js)
 let workspaceSaveTimer = null; // debounce handle for workspace.json writes
@@ -65,6 +66,8 @@ window.beeemuuV3 = {
   vehicleModules: () => modules,
   vehicleAddress: () => selectedAddress,
   vehicleInfo: () => lastVehicleInfo,
+  guidedCheck: () => walkPlan ? { plan: walkPlan, answers: walkAnswers.slice() } : null,
+  liveValues: () => lastLiveValues.filter(value => !liveFreshness || liveFreshness.status(value.id) === "live").map(value => ({ ...value })),
   isConnected: () => connected,
   /* True while a loaded snapshot is being viewed rather than a live car.
    * Several panels must not present historical data as a current reading. */
@@ -517,6 +520,7 @@ $("btn-connect").addEventListener("click", async () => {
   liveReadEpoch++;
   kdcanDataSource?.reset();
   liveFreshness?.reset();
+  lastLiveValues = [];
   window.beeemuuLiveGauges?.controller?.resetPeaks();
   try {
     if (connected) {
@@ -537,6 +541,7 @@ $("btn-connect").addEventListener("click", async () => {
       selectedAddress = null;
       lastVehicleInfo = null;
       lastTraffic = [];
+      lastLiveValues = [];
       faultMemoryRead = false;
       $("btn-connect").textContent = "Connect";
       $("btn-connect").classList.add("btn-primary");
@@ -555,6 +560,7 @@ $("btn-connect").addEventListener("click", async () => {
       selectedAddress = null;
       lastVehicleInfo = null;
       lastTraffic = [];
+      lastLiveValues = [];
       faultMemoryRead = false;
       window.beeemuuV3._notify();
       $("ecu-tree").innerHTML = "<li class='tree-empty'>Connect and run a vehicle test to identify control units.</li>";
@@ -1066,6 +1072,25 @@ function switchOpinionTab(btn) {
 // whenever a new DTC is opened. Empty = sitting at the entry step.
 let walkAnswers = [];
 let walkPlan = null;
+
+window.addEventListener("beemuu:restore-guided-check", event => {
+  const saved = event.detail;
+  if (!saved || !saved.plan || typeof saved.plan.dtc !== "string" || !Array.isArray(saved.plan.steps)
+      || !Array.isArray(saved.answers) || saved.answers.length > 100
+      || !saved.answers.every(answer => typeof answer === "string")) {
+    log("The saved guided check is invalid and cannot be reopened.");
+    return;
+  }
+  walkPlan = saved.plan;
+  walkAnswers = saved.answers.slice();
+  $("walkthrough-panel").classList.remove("hidden");
+  $("walkthrough-code").textContent = walkPlan.dtc;
+  $("btn-walk-share").disabled = false;
+  $("btn-walk-json").disabled = false;
+  renderWalkStep();
+  document.querySelector('[data-view="vehicle"]')?.click();
+  $("walkthrough-panel").scrollIntoView({ block: "nearest" });
+});
 
 function walkSourceLabel(source) {
   // The per-step `source` cites an in-repo file (e.g.
@@ -1609,6 +1634,7 @@ $("live-profile").addEventListener("change", () => {
   liveReadEpoch++;
   kdcanDataSource?.reset();
   liveFreshness?.reset();
+  lastLiveValues = [];
   window.beeemuuLiveGauges?.controller?.resetPeaks();
   // different profile = different parameter set: rebuild gauges
   gauges.clear();
@@ -1772,6 +1798,7 @@ async function pollOnce() {
     feedColdStartMonitor(result.values || []);
   } catch (e) {
     if (epoch !== liveReadEpoch) return;
+    lastLiveValues = [];
     kdcanDataSource?.markStale?.();
     // Systemic failure (no transport, unknown profile, poisoned state
     // lock) — `read_live_data` returns `Err(_)` for these. Same
@@ -1871,6 +1898,7 @@ async function pollOnce() {
       cell.appendChild(btn);
     }
   }
+  lastLiveValues = (result.values || []).map(value => ({ ...value }));
   // v0.14.3 slice 3b — update the panel-head count badge. Hidden
   // when zero so it doesn't take up layout space on a clean sweep.
   const badge = $("live-unsupported-count");
@@ -4265,6 +4293,7 @@ async function doExportReport() {
 function loadSnapshot(data) {
   sessionReplay = true;
   connected = false;
+  lastLiveValues = [];
   setStatus("Session replay (offline)");
   $("status-conn").className = "status-dot on";
   $("vehicle-banner").innerHTML =
