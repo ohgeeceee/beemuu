@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Update 8 — read-only plugin integration
+
+An installed package now completes a consented host read through one session
+per run, and denial, revocation and stop/disable cleanup are verified end to
+end.
+
+- **New `src/js/plugin_session.js`** (`window.BeemuuPluginSession`): one
+  session per plugin run holding the grants (re-derived from the installed
+  manifest, never from the frame), the audit trail, the live-data
+  subscriptions and the stop. `revoke()` / `restore()` act on a live grant,
+  `stop()` is idempotent and reports what it released, and `publish()` is a
+  no-op once stopped.
+- **`marketplace_runner.startPlugin()` resolves every worker call through the
+  session.** `readVin` / `readDtc` go through `session.call`, a refused read is
+  now answered with its reason instead of being dropped, `subscribeLive`
+  returns a session token keyed to the worker's call id, release releases that
+  token, and shutdown stops the session. The runner returns the session and
+  `audit()` so the UI can revoke mid-run.
+- **One capability vocabulary.** The decision layer's invented
+  `subscribe-live` was renamed to **`live-data`**, the name the shipped runtime,
+  the marketplace spec and the planning doc already used; a frame built with
+  the old name was rejected by the context validator before it reached the
+  bridge.
+- **Fixed the host adapter.** `plugin_host.js` exposes positional methods while
+  `createRunner()` hands a host function the args array; the adapter now joins
+  the two, so `subscribeLive(listener)` is called with the listener instead of
+  the array — previously the host threw, the runner answered
+  `host_unavailable`, and the plugin silently never received data.
+- **Audit gap closed.** The decision layer's audit view now renders the
+  session's stop event (`stop — released N subscriptions`) instead of dropping
+  it.
+- **Verification.** 11 vertical tests in `src/js/plugin_session.test.js`
+  (real host, real frame bridge, real context) covering grant, refusal,
+  revocation, denial by the user, a lying frame, undeclared methods, live-data
+  delivery and release, and stop; plus
+  `scripts/test-plugin-session-browser.cjs`, a real Chromium pass with a real
+  sandboxed iframe that reads the host's faults, refuses the read after
+  `revoke("read-dtc")`, removes the frame on `stop()` and confirms an
+  undeclared read has no method to call. The browser pass is wired into the
+  `plugins-browser` CI job. See [docs/plugin-session.md](docs/plugin-session.md).
+
+Vehicle write capabilities remain refused: this session carries reads only.
+
 ## [6.0.0] — 2026-12-03
 
 # BeeEmUu v6.0.0 — Cockpit

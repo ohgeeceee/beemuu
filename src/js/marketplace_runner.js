@@ -262,14 +262,29 @@
     const { container, entry, host, appVersion, storage, notify, onError, onReady } = options;
     const capabilitiesApi = root && root.BeemuuPluginCapabilities;
     if (!capabilitiesApi) throw new Error("plugin_capabilities.js is not loaded.");
+    if (!root || !root.BeemuuPluginSession) throw new Error("plugin_session.js is not loaded.");
     if (!host || typeof host.subscribeLive !== "function") throw new Error("A plugin host is required.");
 
     const { granted, refused } = grantsFor(entry.manifest.capabilities);
     const vehicleCaps = granted.filter(c => VEHICLE_READS.includes(c));
-    /* The bridge re-validates and guards every vehicle call; it throws if the
-     * host cannot serve a granted read, which fails the start loudly. */
-    const bridge = capabilitiesApi.createBridge(vehicleCaps, host);
-    const surface = bridge.surface;
+    const sessionApi = root && root.BeemuuPluginSession;
+    if (!sessionApi) throw new Error("plugin_session.js is not loaded.");
+
+    /* One session per run: it re-derives the grants from the installed manifest
+     * (never from the frame), records the audit trail, holds the live-data
+     * subscriptions, and is what revocation and stop() act on. */
+    const subscriptionTokens = new Map(); // worker call id -> session token
+    const session = sessionApi.createSession({
+      manifest: entry.manifest,
+      host,
+      consent: { granted: vehicleCaps, refused },
+      /* Live data the app published, routed to whichever worker asked for it. */
+      onLiveData: (token, payload) => {
+        for (const [id, held] of subscriptionTokens) {
+          if (held === token) post({ t: "beemuu:mkt-event", id, payload });
+        }
+      },
+    });
 
     const iframe = document.createElement("iframe");
     iframe.setAttribute("sandbox", "allow-scripts allow-downloads");
@@ -278,7 +293,6 @@
     iframe.title = `Plugin: ${entry.manifest.name}`;
     iframe.srcdoc = harnessHtml();
 
-    const subscriptions = new Map();
     let stopped = false;
 
     function post(message) {
@@ -290,10 +304,10 @@
       stopped = true;
       window.removeEventListener("message", receive);
       post({ t: "beemuu:mkt-shutdown" });
-      for (const off of subscriptions.values()) {
-        try { off(); } catch (_) { /* already off */ }
-      }
-      subscriptions.clear();
+      /* The session releases every host subscription it handed out; the local
+       * token map only tracks which worker call id owned which token. */
+      session.stop();
+      subscriptionTokens.clear();
       setTimeout(() => iframe.remove(), 150);
     }
 
@@ -301,25 +315,34 @@
       const { id, method } = message;
       if (method === "subscribeLive") {
         if (!vehicleCaps.includes("live-data")) return; // undeclared: no reply, no events
-        const off = host.subscribeLive(payload => post({ t: "beemuu:mkt-event", id, payload }));
-        subscriptions.set(id, off);
+        const outcome = session.subscribeLive();
+        if (!outcome.ok) return;
+        subscriptionTokens.set(id, outcome.token);
         return;
       }
       const storageMethods = { storageGet: "getItem", storageSet: "setItem", storageRemove: "removeItem", storageClear: "clear" };
       const storageMethod = Object.prototype.hasOwnProperty.call(storageMethods, method) ? storageMethods[method] : null;
-      const hostMethod = storageMethod
-        ? () => {
-          if (!storage || typeof storage[storageMethod] !== "function") throw new Error("Plugin storage is unavailable.");
-          if (storageMethod === "setItem") return storage.setItem(message.key, message.value);
-          if (storageMethod === "clear") return storage.clear();
-          return storage[storageMethod](message.key);
-        }
-        : method === "readVin" ? surface.readVin : method === "readDtc" ? surface.readDtc : null;
-      if (!hostMethod) return; // undeclared or unknown: dropped, not answered
-      Promise.resolve()
-        .then(() => hostMethod())
-        .then(value => post({ t: "beemuu:mkt-reply", id, ok: true, value: value === undefined ? null : value }))
-        .catch(error => post({ t: "beemuu:mkt-reply", id, ok: false, error: messageOf(error) }));
+      if (storageMethod) {
+        Promise.resolve()
+          .then(() => {
+            if (!storage || typeof storage[storageMethod] !== "function") throw new Error("Plugin storage is unavailable.");
+            if (storageMethod === "setItem") return storage.setItem(message.key, message.value);
+            if (storageMethod === "clear") return storage.clear();
+            return storage[storageMethod](message.key);
+          })
+          .then(value => post({ t: "beemuu:mkt-reply", id, ok: true, value: value === undefined ? null : value }))
+          .catch(error => post({ t: "beemuu:mkt-reply", id, ok: false, error: messageOf(error) }));
+        return;
+      }
+      if (method !== "readVin" && method !== "readDtc") return; // unknown: dropped, not answered
+      const outcome = session.call(method, []);
+      if (!outcome.ok) {
+        /* A granted read can still be refused — revoked, or the host cannot
+         * serve it — and the plugin is told why rather than left hanging. */
+        post({ t: "beemuu:mkt-reply", id, ok: false, error: outcome.message });
+        return;
+      }
+      post({ t: "beemuu:mkt-reply", id, ok: true, value: outcome.value === undefined ? null : outcome.value });
     }
 
     function receive(event) {
@@ -331,8 +354,10 @@
       } else if (message.t === "beemuu:mkt-call") {
         handleCall(message);
       } else if (message.t === "beemuu:mkt-release") {
-        const off = subscriptions.get(message.id);
-        if (off) { subscriptions.delete(message.id); try { off(); } catch (_) { /* already off */ } }
+        const token = subscriptionTokens.get(message.id);
+        if (!token) return;
+        subscriptionTokens.delete(message.id);
+        session.release(token);
       } else if (message.t === "beemuu:mkt-notify") {
         if (typeof notify === "function") notify(String(message.message || "").slice(0, NOTIFY_MAX));
       } else if (message.t === "beemuu:mkt-ready") {
@@ -344,7 +369,9 @@
 
     window.addEventListener("message", receive);
     container.append(iframe);
-    return { iframe, granted, refused, stop };
+    /* `session` is the run's grant record: the UI can revoke a capability
+     * mid-run and read the audit trail without knowing how the frame works. */
+    return { iframe, granted: session.granted(), refused, stop, session, audit: () => session.audit() };
   }
 
   const api = { REFUSAL_REASONS, VEHICLE_READS, grantsFor, harnessHtml, harnessScript, startPlugin };

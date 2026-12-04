@@ -10,9 +10,9 @@ This records source and integration evidence, not a real-car certification.
 | First scan | `src/js/first_scan_guide.js` | Connection recovery and stale-reading handling need further work. |
 | Vehicle history and repair comparison | Garage, diagnostic cases, passport, repair verification and snapshot comparison modules under `src/js/` | Cases restore local investigation records and session summaries; versioned workspace backup covers the local record stores, while full snapshot replay remains a separate workflow. |
 | Analysis panels | `v3_ui.js`, `v4_ui.js`, signal quality, drive cycle, fleet, provenance, sensor plausibility and consensus modules | Results depend on supplied evidence. A module or passing unit test is not hardware validation or a calibrated diagnostic probability. |
-| Installed plugins | `plugins_ui.js`, `plugin_runner.js`, API 1/2 package loader and registry client | Explicit JSON tools and data packs; no automatic vehicle host access. |
+| Installed plugins | `plugins_ui.js`, `plugin_runner.js`, API 1/2 package loader and registry client | Explicit JSON tools and data packs, plus the consented read-only session below. No automatic or unconsented vehicle access, and no vehicle writes. |
 | Workspace backup | `workspace_backup.js` (v2 format with opt-in `workspace.json`, SHA-256, allowlist, preview, pre-restore snapshot, rollback, undo) + Vehicle Info panel | Local records and opt-in preferences only; exported log files stay excluded. Restore/undo are refused while connected and need an app restart. |
-| Capability decision layer | `plugin_capability_bridge.js`, `plugin_bridge.js`, `plugin_host.js`, Diagnostics review panel | Full installed-package consent, host binding and revocation need end-to-end integration verification. Vehicle write capabilities remain refused. |
+| Capability decision layer | `plugin_session.js` (one session per run: grants re-derived from the installed manifest, audit trail, live-data tokens, idempotent stop), `plugin_capability_bridge.js`, `plugin_bridge.js`, `plugin_host.js`, Diagnostics review panel, `scripts/test-plugin-session-browser.cjs` | Installed-package consent, host binding, revocation and stop/disable cleanup are integrated and verified end to end (update 8). Vehicle write capabilities remain refused. |
 | Publisher trust | Package digest and source review | A digest is not a signature. Publisher signatures and author-key verification remain planned. |
 | Installers | Public GitHub release v5.0.0 exists | The release had zero attached assets when checked on 2026-10-19. Use the download center to inspect current availability; building from source remains documented. |
 | Hosted admin | Source integrated by PRs #368–#370 | Merge history does not establish production deployment or readiness. Deployment is a separate controlled operation. |
@@ -43,6 +43,13 @@ This records source and integration evidence, not a real-car certification.
   file and restores them through a checksum-verified preview with keep-local
   defaults, a pre-restore snapshot, batch rollback, and a verified undo.
   Exported log files remain outside the format. See `docs/workspace-backup.md`.
+- **Read-only plugin session (update 8, 2026-12-04):** an installed package now
+  completes a consented host read through one session per run. Grants are
+  re-derived from the installed manifest rather than the frame's claim, a
+  refusal the user recorded stays refused for the run, revocation takes effect
+  on the next call, live data reaches only the workers that asked for it, and
+  stopping the run releases every subscription and removes the frame. Vehicle
+  writes stay refused. See `docs/plugin-session.md`.
 
 ## Hardware evidence still needed
 
