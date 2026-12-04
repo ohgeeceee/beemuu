@@ -1539,6 +1539,7 @@ body[data-theme="dark"] .v4-hint { color: #9fb2c8; }
 .backup-pill.backup-new { color: var(--ok); }
 .backup-pill.backup-changed { color: var(--warn); }
 .backup-pill.backup-identical { color: var(--muted); }
+.backup-pill.backup-unknown { color: var(--muted); font-style: italic; }
 .analysis-evidence { margin:8px 10px 12px; border-top:1px solid var(--border); padding-top:7px; font-size:12px; }
 .analysis-evidence summary { cursor:pointer; color:var(--accent, #4da3ff); font-weight:600; }
 .analysis-evidence-body { padding-top:5px; }

@@ -12,8 +12,9 @@
 > is mid-cycle.
 >
 > **Re-baselined 2026-12-03:** updates 4–6 landed early (see
-> [next-updates.md](next-updates.md)), and update 7 (backup and restore)
-> opened with its first slice. The February/March rows below are therefore
+> [next-updates.md](next-updates.md)), and update 7 (backup and restore) is
+> underway with local records, opt-in `workspace.json` preferences, and a
+> verified undo. The February/March rows below are therefore
 > ahead of schedule rather than binding; the December gate — update 2's
 > real-cable recovery pass on the bench car — is unchanged.
 

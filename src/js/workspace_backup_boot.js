@@ -1,12 +1,13 @@
 "use strict";
 
 /*
- * Workspace backup panel — v5.6.0 update 7, slice 1.
+ * Workspace backup panel — v5.6.0 update 7.
  *
  * Export writes one versioned JSON file through the same export_text command
  * every other export uses (with a Blob download fallback for browser dev).
  * Import never writes until the user has seen the per-record preview and
- * chosen which changed records, if any, to replace.
+ * chosen which changed records, if any, to replace. The pre-restore snapshot
+ * powers an explicit Undo after a restore.
  */
 (function () {
   const api = window.BeemuuWorkspaceBackup;
@@ -15,12 +16,15 @@
 
   const exportButton = document.getElementById("backup-export");
   const includeSessions = document.getElementById("backup-include-sessions");
+  const includePrefs = document.getElementById("backup-include-prefs");
   const chooseButton = document.getElementById("backup-choose");
   const fileInput = document.getElementById("backup-file");
   const status = document.getElementById("backup-status");
   const previewEl = document.getElementById("backup-preview");
   const applyButton = document.getElementById("backup-apply");
   const replaceButton = document.getElementById("backup-replace-all");
+  const undoButton = document.getElementById("backup-undo");
+  const restorePointNote = document.getElementById("backup-restore-point");
 
   let pending = null;
 
@@ -30,10 +34,22 @@
     status.dataset.kind = kind || "";
   }
 
-  async function invoke(command, args) {
+  function desktop() {
     const core = window.__TAURI__ && window.__TAURI__.core;
-    if (!core || typeof core.invoke !== "function") throw new Error("Not running in the desktop shell.");
+    return core && typeof core.invoke === "function" ? core : null;
+  }
+
+  async function invoke(command, args) {
+    const core = desktop();
+    if (!core) throw new Error("Not running in the desktop shell.");
     return core.invoke(command, args);
+  }
+
+  function fileOptions() {
+    return {
+      readFile: async name => invoke("read_export_text", { filename: name }),
+      writeFile: async (name, content) => invoke("export_text", { filename: name, content }),
+    };
   }
 
   async function appVersion() {
@@ -54,19 +70,44 @@
     catch (_) { return false; }
   }
 
+  async function readLocalPrefs(backup) {
+    if (!backup.files || !Object.keys(backup.files).length) return undefined;
+    if (!desktop()) return undefined; // no reader: rows stay "not checked"
+    const localFiles = {};
+    for (const name of Object.keys(backup.files)) {
+      try { localFiles[name] = await invoke("read_export_text", { filename: name }); }
+      catch (_) { localFiles[name] = null; }
+    }
+    return localFiles;
+  }
+
   async function exportBackup() {
     if (!exportButton) return;
     exportButton.disabled = true;
     say("Building a workspace backup…");
     try {
+      const files = {};
+      let prefsNote = "";
+      if (includePrefs && includePrefs.checked) {
+        try {
+          const text = await invoke("read_export_text", { filename: "workspace.json" });
+          if (typeof text === "string" && text.trim()) files["workspace.json"] = text;
+          else prefsNote = " No workspace.json preferences file was found, so preferences were skipped.";
+        } catch (_) {
+          prefsNote = " workspace.json could not be read, so preferences were skipped.";
+        }
+      }
       const built = await api.build(window.localStorage, {
         includeSessions: !!(includeSessions && includeSessions.checked),
+        files,
         appVersion: await appVersion(),
       });
       const json = JSON.stringify(built, null, 2);
       const filename = `beeemuu-workspace-${stamp()}.json`;
       const recordCount = Object.keys(built.records).length;
-      const totalBytes = Object.values(built.records).reduce((sum, value) => sum + api.byteLength(value), 0);
+      const fileCount = Object.keys(built.files).length;
+      const totalBytes = Object.values(built.records).reduce((sum, value) => sum + api.byteLength(value), 0)
+        + Object.values(built.files).reduce((sum, value) => sum + api.byteLength(value), 0);
       let where = filename;
       try {
         const path = await invoke("export_text", { filename, content: json });
@@ -82,7 +123,7 @@
         anchor.remove();
         URL.revokeObjectURL(url);
       }
-      say(`Exported ${recordCount} record(s) (${api.formatBytes(totalBytes)}) to ${where}. The file is a plain JSON document; store it somewhere you trust.`, "ok");
+      say(`Exported ${recordCount} record(s)${fileCount ? ` and ${fileCount} preference file(s)` : ""} (${api.formatBytes(totalBytes)}) to ${where}.${prefsNote} The file is a plain JSON document; store it somewhere you trust.`, "ok");
     } catch (error) {
       say("Export failed: " + error.message, "err");
     } finally {
@@ -100,6 +141,7 @@
   function statusLabel(statusName) {
     if (statusName === "new") return "New";
     if (statusName === "changed") return "Changed";
+    if (statusName === "unknown") return "Not checked";
     return "Unchanged";
   }
 
@@ -112,14 +154,14 @@
     checkbox.type = "checkbox";
     checkbox.dataset.key = row.key;
     checkbox.checked = row.defaultChecked;
-    checkbox.disabled = row.status === "identical";
+    checkbox.disabled = row.status === "identical" || row.status === "unknown";
     checkbox.setAttribute("aria-label", `Restore ${row.label}`);
-    checkbox.addEventListener("change", updateApplyLabel);
+    checkbox.addEventListener("change", updateSelectedSummary);
     checkCell.append(checkbox);
 
     const labelCell = document.createElement("td");
     const label = document.createElement("strong");
-    label.textContent = row.label;
+    label.textContent = metaLabel(row);
     const group = document.createElement("span");
     group.className = "backup-group";
     group.textContent = row.group;
@@ -142,16 +184,24 @@
     return tr;
   }
 
+  function metaLabel(row) {
+    return row.kind === "file" ? `${row.label} — saved on the device` : row.label;
+  }
+
   function renderPreview(result) {
     if (!previewEl) return;
     previewEl.replaceChildren();
     const rows = pending.rows;
-    const counts = rows.reduce((acc, row) => { acc[row.status] += 1; return acc; }, { new: 0, changed: 0, identical: 0 });
+    const counts = rows.reduce((acc, row) => {
+      acc[row.status] = (acc[row.status] || 0) + 1;
+      return acc;
+    }, { new: 0, changed: 0, identical: 0, unknown: 0 });
+    const fileCount = rows.filter(row => row.kind === "file").length;
 
     const summary = document.createElement("p");
     summary.className = "backup-summary";
     const origin = pending.backup.createdAt ? new Date(pending.backup.createdAt).toLocaleString() : "unknown time";
-    summary.textContent = `Backup from ${origin} · BeeEmUu v${pending.backup.appVersion} · ${rows.length} record(s): ${counts.new} new, ${counts.changed} changed, ${counts.identical} unchanged · ${result.verified ? "SHA-256 verified" : "integrity not verified"}.`;
+    summary.textContent = `Backup from ${origin} · BeeEmUu v${pending.backup.appVersion} · ${rows.length - fileCount} record(s)${fileCount ? ` + ${fileCount} preference file(s)` : ""}: ${counts.new} new, ${counts.changed} changed, ${counts.identical} unchanged${counts.unknown ? `, ${counts.unknown} not checked` : ""} · ${result.verified ? "SHA-256 verified" : "integrity not verified"}.`;
     previewEl.append(summary);
 
     for (const warning of result.warnings || []) {
@@ -178,7 +228,7 @@
 
     if (applyButton) applyButton.hidden = false;
     if (replaceButton) replaceButton.hidden = counts.changed === 0;
-    updateApplyLabel();
+    updateSelectedSummary();
   }
 
   function selectedKeys() {
@@ -186,11 +236,11 @@
     return [...previewEl.querySelectorAll('input[type="checkbox"][data-key]:checked')].map(box => box.dataset.key);
   }
 
-  function updateApplyLabel() {
+  function updateSelectedSummary() {
     if (!applyButton) return;
     const count = selectedKeys().length;
     applyButton.disabled = count === 0;
-    applyButton.textContent = count === 1 ? "Restore 1 selected record" : `Restore ${count} selected records`;
+    applyButton.textContent = count === 1 ? "Restore 1 selected item" : `Restore ${count} selected items`;
   }
 
   async function chooseBackup() {
@@ -207,8 +257,9 @@
         say(errorText(result), "err");
         return;
       }
-      pending = { backup: result.backup, rows: api.preview(window.localStorage, result.backup) };
-      say("Review the records below. Changed records keep their current local copy unless you tick them.");
+      const localFiles = await readLocalPrefs(result.backup);
+      pending = { backup: result.backup, rows: api.preview(window.localStorage, result.backup, { localFiles }) };
+      say("Review the items below. Changed records keep their current local copy unless you tick them.");
       renderPreview(result);
     } catch (error) {
       clearPreview();
@@ -220,34 +271,67 @@
     return result && result.error ? result.error : "The selected file is not a usable backup.";
   }
 
-  function restoreSelected(forceReplaceAll) {
+  async function restoreSelected(forceReplaceAll) {
     if (!pending) return;
     if (isConnected()) {
-      say("Disconnect from the vehicle before restoring workspace records. Recording or a live session could be lost.", "err");
+      say("Disconnect from the vehicle before restoring workspace records. A recording or live session could be lost.", "err");
       return;
     }
-    let chosen;
-    if (forceReplaceAll) {
-      chosen = pending.rows.map(row => row.key);
-    } else {
-      chosen = selectedKeys();
-    }
+    const chosen = forceReplaceAll ? pending.rows.map(row => row.key) : selectedKeys();
     if (!chosen.length) {
-      say("Select at least one record to restore.", "err");
+      say("Select at least one item to restore.", "err");
       return;
     }
     const changedCount = pending.rows.filter(row => row.status === "changed" && chosen.includes(row.key)).length;
     const newCount = pending.rows.filter(row => row.status === "new" && chosen.includes(row.key)).length;
+    const fileCount = pending.rows.filter(row => row.kind === "file" && chosen.includes(row.key)).length;
+    const prefsLine = fileCount ? ` ${fileCount} preference file(s) will also be written; restart the app to apply them.` : "";
     const prompt = forceReplaceAll
-      ? `Replace local workspace records with the backup?\n\n${pending.rows.length} record(s) will be written, replacing ${changedCount} changed local record(s). A pre-restore snapshot is saved first.`
-      : `Restore ${chosen.length} selected record(s)? ${newCount} will be added and ${changedCount} changed local record(s) will be replaced. A pre-restore snapshot is saved first.`;
+      ? `Replace local workspace records with the backup?\n\n${pending.rows.length} item(s) will be written, replacing ${changedCount} changed local item(s).${prefsLine}\n\nA pre-restore snapshot is saved first and can be undone from this panel.`
+      : `Restore ${chosen.length} selected item(s)? ${newCount} will be added and ${changedCount} changed local item(s) will be replaced.${prefsLine}\n\nA pre-restore snapshot is saved first and can be undone from this panel.`;
     if (!window.confirm(prompt)) return;
 
     try {
-      const result = api.apply(window.localStorage, pending.backup, chosen);
+      const result = await api.apply(window.localStorage, pending.backup, chosen, fileOptions());
       try { window.dispatchEvent(new CustomEvent("beemuu:workspace-restored", { detail: result })); } catch (_) { /* no listeners is fine */ }
       clearPreview();
-      say(`Restored ${result.restored.length} record(s). A pre-restore snapshot was saved under ${api.PRE_RESTORE_KEY}. Restart BeeEmUu to load the restored vehicle data.`, "ok");
+      refreshRestorePoint();
+      const restoredFiles = result.restoredFiles.length ? ` and ${result.restoredFiles.length} preference file(s)` : "";
+      say(`Restored ${result.restored.length} record(s)${restoredFiles}. A pre-restore snapshot was saved; restart BeeEmUu to load the restored data, or use Undo last restore.`, "ok");
+    } catch (error) {
+      say(error.message, "err");
+    }
+  }
+
+  function refreshRestorePoint() {
+    if (!undoButton) return;
+    const point = api.getRestorePoint(window.localStorage);
+    if (!point) {
+      undoButton.hidden = true;
+      if (restorePointNote) restorePointNote.textContent = "";
+      return;
+    }
+    undoButton.hidden = false;
+    undoButton.textContent = `Undo last restore (${point.recordCount} record${point.recordCount === 1 ? "" : "s"}${point.fileCount ? `, ${point.fileCount} preference file${point.fileCount === 1 ? "" : "s"}` : ""})`;
+    if (restorePointNote) {
+      const when = point.createdAt ? new Date(point.createdAt).toLocaleString() : "an earlier session";
+      restorePointNote.textContent = `A pre-restore snapshot from ${when} is available.`;
+    }
+  }
+
+  async function undoRestore() {
+    if (isConnected()) {
+      say("Disconnect from the vehicle before undoing a restore.", "err");
+      return;
+    }
+    const point = api.getRestorePoint(window.localStorage);
+    if (!point) { refreshRestorePoint(); return; }
+    if (!window.confirm(`Undo the last restore and put back the ${point.recordCount} record(s)${point.fileCount ? ` and ${point.fileCount} preference file(s)` : ""} saved before it?`)) return;
+    try {
+      const result = await api.restorePreRestore(window.localStorage, fileOptions());
+      refreshRestorePoint();
+      const files = result.restoredFiles.length ? ` and ${result.restoredFiles.length} preference file(s)` : "";
+      say(`Undo complete: ${result.restoredRecords.length} record(s)${files} put back. Restart BeeEmUu to load the previous data.`, "ok");
     } catch (error) {
       say(error.message, "err");
     }
@@ -264,4 +348,7 @@
   }
   if (applyButton) applyButton.addEventListener("click", () => restoreSelected(false));
   if (replaceButton) replaceButton.addEventListener("click", () => restoreSelected(true));
+  if (undoButton) undoButton.addEventListener("click", undoRestore);
+
+  refreshRestorePoint();
 })();

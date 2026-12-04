@@ -1,24 +1,23 @@
 "use strict";
 
 /*
- * Workspace backup and restore — v5.6.0 update 7, slice 1.
+ * Workspace backup and restore — v5.6.0 update 7.
  *
  * One versioned JSON file carries the local records a BeeEmUu installation
  * builds up over time: Garage vehicles, diagnostic cases, repair evidence,
  * service history, investigation stores, gauge layout and installed plugins.
+ * Format v2 can also carry the device-local workspace.json preferences as an
+ * explicit opt-in.
  *
  * Design rules:
  *  - Restore writes raw, previously validated strings back to the exact
- *    allowlisted storage key. It never merges parsed objects, so a backup
- *    cannot introduce prototype keys into a live store.
- *  - Unknown storage keys are refused, not ignored: a backup file is not a
- *    general-purpose localStorage writer.
+ *    allowlisted storage key or the one allowlisted preference file. It never
+ *    merges parsed objects, so no backup can inject properties into live state.
+ *  - Allowlist-only keys and filenames; an unknown one refuses the whole file.
  *  - A changed local record defaults to "keep local". Replacing it is an
- *    explicit per-row choice, and every restore writes a pre-restore
- *    snapshot first.
- *  - Exported log files in ~/beeemuu-exports/ and the device-local
- *    workspace.json preferences are outside this format (see
- *    docs/workspace-backup.md).
+ *    explicit per-row choice, and every restore writes a pre-restore snapshot
+ *    first so it can be undone.
+ *  - Exported log files in ~/beeemuu-exports/ stay outside this format.
  *
  * Pure helpers, no DOM. Dual export: CommonJS for node --test, window for
  * the Tauri webview.
@@ -26,7 +25,8 @@
 
 (function (root) {
   const FORMAT = "beeemuu.workspace.backup";
-  const VERSION = 1;
+  const VERSION = 2;
+  const READABLE_VERSIONS = new Set([1, 2]);
   const PRE_RESTORE_KEY = "beeemuu.backup.pre-restore.v1";
   const SESSION_PREFIX = "beeemuu-log-session-";
   const SESSION_KEY_RE = /^beeemuu-log-session-[A-Za-z0-9._:-]{1,64}$/;
@@ -34,6 +34,8 @@
   const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
   const MAX_RECORDS = 250;
   const MAX_SESSIONS = 40;
+  const MAX_FILES = 4;
+  const MAX_FILE_BYTES = 256 * 1024;
 
   const GROUP_ORDER = [
     "Vehicle workspace",
@@ -41,6 +43,7 @@
     "Investigation data",
     "Layout",
     "Plugins",
+    "Preferences",
     "Saved sessions",
   ];
 
@@ -63,6 +66,13 @@
   ]);
 
   const BY_KEY = new Map(CATALOG.map(entry => [entry.key, entry]));
+
+  /* Only the preference file the app already owns. Everything else in
+   * ~/beeemuu-exports/ is user data with its own export workflow. */
+  const FILES = Object.freeze([
+    { name: "workspace.json", label: "BeeEmUu preferences (workspace.json)", group: "Preferences" },
+  ]);
+  const BY_FILE = new Map(FILES.map(entry => [entry.name, entry]));
 
   function bytes(text) {
     if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(text).length;
@@ -95,6 +105,22 @@
 
   function isAllowedKey(key) {
     return BY_KEY.has(key) || isSessionKey(key);
+  }
+
+  function isAllowedFile(name) {
+    return BY_FILE.has(name);
+  }
+
+  function fileKey(name) {
+    return `file:${name}`;
+  }
+
+  function isFileKey(key) {
+    return typeof key === "string" && key.startsWith("file:") && isAllowedFile(key.slice(5));
+  }
+
+  function fileName(key) {
+    return key.slice(5);
   }
 
   function sessionDate(key) {
@@ -148,8 +174,28 @@
     }
   }
 
+  function describeFile(name, raw) {
+    if (name !== "workspace.json") return `${bytes(raw)} of text`;
+    let value;
+    try { value = JSON.parse(raw); } catch (_) { return "Unreadable preferences"; }
+    if (!value || typeof value !== "object" || Array.isArray(value)) return "Unreadable preferences";
+    const facts = [];
+    if (typeof value.theme === "string") facts.push(`${value.theme} theme`);
+    if (typeof value.mode === "string") facts.push(`${value.mode} mode`);
+    facts.push(`${count(value)} preference key(s)`);
+    return facts.join(" · ");
+  }
+
   function canonicalRecords(records) {
     return JSON.stringify(Object.keys(records).sort().map(key => [key, records[key]]));
+  }
+
+  function canonicalBundle(records, files, version) {
+    if (version === 1) return canonicalRecords(records);
+    return JSON.stringify({
+      records: Object.keys(records).sort().map(key => [key, records[key]]),
+      files: Object.keys(files).sort().map(name => [name, files[name]]),
+    });
   }
 
   function subtleCrypto() {
@@ -180,11 +226,23 @@
     };
   }
 
+  function fileItemFor(name, raw) {
+    const meta = BY_FILE.get(name);
+    return {
+      key: fileKey(name),
+      label: meta.label,
+      group: meta.group,
+      bytes: bytes(raw),
+      summary: describeFile(name, raw),
+    };
+  }
+
   /* Build a backup envelope from a Storage-like object. */
   async function build(storage, options) {
     if (!storage || typeof storage.getItem !== "function") throw new Error("Workspace storage is unavailable.");
     const opts = options || {};
     const records = {};
+    const files = {};
     const items = [];
     let total = 0;
 
@@ -213,18 +271,39 @@
     }
 
     const recordCount = Object.keys(records).length;
-    if (!recordCount) throw new Error("There are no local records to back up yet.");
+
+    const suppliedFiles = opts.files || {};
+    const fileNames = Object.keys(suppliedFiles);
+    if (fileNames.length > MAX_FILES) throw new Error(`A backup carries at most ${MAX_FILES} preference files.`);
+    for (const name of fileNames) {
+      if (!isAllowedFile(name)) throw new Error(`"${name}" is not a preference file this backup can carry.`);
+      const raw = suppliedFiles[name];
+      if (typeof raw !== "string") throw new Error(`Preference file "${name}" is not text and cannot be backed up.`);
+      const size = bytes(raw);
+      if (size > MAX_FILE_BYTES) throw new Error(`Preference file "${name}" exceeds ${formatBytes(MAX_FILE_BYTES)}.`);
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch (_) { throw new Error(`Preference file "${name}" is not valid JSON.`); }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error(`Preference file "${name}" is not a JSON object.`);
+      }
+      total += size;
+      files[name] = raw;
+      items.push(fileItemFor(name, raw));
+    }
+
+    if (!recordCount && !fileNames.length) throw new Error("There are no local records to back up yet.");
     if (recordCount > MAX_RECORDS) throw new Error(`This workspace has more than ${MAX_RECORDS} records; remove saved log sessions before exporting.`);
     if (total > MAX_TOTAL_BYTES) throw new Error(`Workspace records exceed ${formatBytes(MAX_TOTAL_BYTES)}. Remove saved log sessions before exporting.`);
 
-    const checksum = await sha256(canonicalRecords(records));
+    const checksum = await sha256(canonicalBundle(records, files, VERSION));
     const envelope = {
       format: FORMAT,
       version: VERSION,
       createdAt: opts.now || new Date().toISOString(),
       appVersion: String(opts.appVersion || "unknown"),
-      scope: "local-records",
+      scope: fileNames.length ? "local-records+preferences" : "local-records",
       records,
+      files,
       items,
       integrity: checksum ? { algorithm: "SHA-256", value: checksum } : null,
     };
@@ -241,7 +320,7 @@
       return { ok: false, error: "The selected file is not a BeeEmUu workspace backup." };
     }
     if (parsed.format !== FORMAT) return { ok: false, error: "The selected file is not a BeeEmUu workspace backup." };
-    if (parsed.version !== VERSION) {
+    if (!READABLE_VERSIONS.has(parsed.version)) {
       return { ok: false, error: `Backup format version ${String(parsed.version)} is not supported by this app version.` };
     }
     if (!parsed.records || typeof parsed.records !== "object" || Array.isArray(parsed.records)) {
@@ -249,10 +328,10 @@
     }
 
     const keys = Object.keys(parsed.records);
-    if (!keys.length) return { ok: false, error: "The backup contains no records." };
     if (keys.length > MAX_RECORDS) return { ok: false, error: `The backup contains more than ${MAX_RECORDS} records.` };
 
     const records = {};
+    const files = {};
     const warnings = [];
     let total = 0;
     let sessions = 0;
@@ -277,10 +356,41 @@
       records[key] = raw;
     }
 
+    if (parsed.version === 1) {
+      if (parsed.files && typeof parsed.files === "object" && Object.keys(parsed.files).length) {
+        return { ok: false, error: "A version 1 backup cannot contain preference files." };
+      }
+    } else {
+      if (parsed.files !== undefined && (parsed.files === null || typeof parsed.files !== "object" || Array.isArray(parsed.files))) {
+        return { ok: false, error: "The backup has an unreadable preference-file set." };
+      }
+      const fileNames = Object.keys(parsed.files || {});
+      if (fileNames.length > MAX_FILES) return { ok: false, error: `The backup contains more than ${MAX_FILES} preference files.` };
+      for (const name of fileNames) {
+        if (!isAllowedFile(name)) return { ok: false, error: `The backup contains an unsupported preference file (${String(name).slice(0, 60)}).` };
+        const raw = parsed.files[name];
+        if (typeof raw !== "string") return { ok: false, error: `Preference file "${name}" is not text and cannot be restored.` };
+        const size = bytes(raw);
+        if (size > MAX_FILE_BYTES) return { ok: false, error: `Preference file "${name}" exceeds ${formatBytes(MAX_FILE_BYTES)}.` };
+        total += size;
+        if (total > MAX_TOTAL_BYTES) return { ok: false, error: `The backup exceeds ${formatBytes(MAX_TOTAL_BYTES)} of records and preferences.` };
+        let value;
+        try { value = JSON.parse(raw); } catch (_) { return { ok: false, error: `Preference file "${name}" is not valid JSON.` }; }
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+          return { ok: false, error: `Preference file "${name}" is not a JSON object.` };
+        }
+        files[name] = raw;
+      }
+    }
+
+    if (!Object.keys(records).length && !Object.keys(files).length) {
+      return { ok: false, error: "The backup contains no records." };
+    }
+
     let verified = false;
     const integrity = parsed.integrity;
     if (integrity && integrity.algorithm === "SHA-256" && typeof integrity.value === "string") {
-      const actual = await sha256(canonicalRecords(records));
+      const actual = await sha256(canonicalBundle(records, files, parsed.version));
       if (actual) {
         if (actual !== integrity.value.toLowerCase()) {
           return { ok: false, error: "The backup checksum does not match its contents. The file may be truncated or edited; nothing was restored." };
@@ -295,18 +405,23 @@
 
     const backup = {
       format: FORMAT,
-      version: VERSION,
+      version: parsed.version,
       createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : null,
       appVersion: typeof parsed.appVersion === "string" ? parsed.appVersion : "unknown",
-      scope: "local-records",
+      scope: Object.keys(files).length ? "local-records+preferences" : "local-records",
       records,
+      files,
     };
     return { ok: true, backup, warnings, verified };
   }
 
-  /* Compare a validated backup against current storage without writing. */
-  function preview(storage, backup) {
+  /* Compare a validated backup against current state without writing.
+   * options.localFiles maps a preference name to its current text, or to null
+   * when the caller confirmed the file is absent. Omit localFiles entirely
+   * when the caller cannot read files: those rows stay "unknown". */
+  function preview(storage, backup, options) {
     if (!backup || !backup.records) throw new Error("Choose a validated backup before previewing a restore.");
+    const opts = options || {};
     const rows = [];
     for (const key of Object.keys(backup.records)) {
       const meta = metadataFor(key);
@@ -316,6 +431,7 @@
         : local === backup.records[key] ? "identical" : "changed";
       rows.push({
         key,
+        kind: "record",
         label: meta.label,
         group: meta.group,
         status,
@@ -325,6 +441,32 @@
         defaultChecked: status === "new",
       });
     }
+
+    for (const name of Object.keys(backup.files || {})) {
+      const meta = BY_FILE.get(name);
+      let status = "unknown";
+      let localBytes = 0;
+      if (opts.localFiles && typeof opts.localFiles === "object") {
+        const local = Object.prototype.hasOwnProperty.call(opts.localFiles, name) ? opts.localFiles[name] : null;
+        localBytes = typeof local === "string" ? bytes(local) : 0;
+        status = local === null || local === undefined
+          ? "new"
+          : local === backup.files[name] ? "identical" : "changed";
+      }
+      rows.push({
+        key: fileKey(name),
+        kind: "file",
+        name,
+        label: meta.label,
+        group: meta.group,
+        status,
+        localBytes,
+        backupBytes: bytes(backup.files[name]),
+        summary: describeFile(name, backup.files[name]),
+        defaultChecked: status === "new",
+      });
+    }
+
     const rank = group => {
       const index = GROUP_ORDER.indexOf(group);
       return index === -1 ? GROUP_ORDER.length : index;
@@ -333,29 +475,62 @@
     return rows;
   }
 
-  function selectedKeys(backup, keys) {
-    const allowed = backup && backup.records ? backup.records : {};
-    return [...new Set(keys || [])].filter(key => isAllowedKey(key) && Object.prototype.hasOwnProperty.call(allowed, key));
+  function selectedEntries(backup, keys) {
+    const recordKeys = [];
+    const fileNames = [];
+    const seen = new Set();
+    for (const key of keys || []) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (isAllowedKey(key) && backup && backup.records && Object.prototype.hasOwnProperty.call(backup.records, key)) {
+        recordKeys.push(key);
+      } else if (isFileKey(key) && backup && backup.files && Object.prototype.hasOwnProperty.call(backup.files, fileName(key))) {
+        fileNames.push(fileName(key));
+      }
+    }
+    return { records: recordKeys, files: fileNames };
   }
 
-  /* Restore selected raw records. Writes a pre-restore snapshot first, verifies
-   * every write by reading it back, and rolls the whole batch back on failure. */
-  function apply(storage, backup, keys) {
+  async function readFileSafe(options, name) {
+    if (!options || typeof options.readFile !== "function") throw new Error("Preference files can only be restored in the desktop app.");
+    try { return await options.readFile(name); } catch (_) { return null; }
+  }
+
+  async function writeFileChecked(options, name, content) {
+    if (!options || typeof options.writeFile !== "function") throw new Error("Preference files can only be restored in the desktop app.");
+    await options.writeFile(name, content);
+    if (typeof options.readFile === "function") {
+      const check = await readFileSafe(options, name);
+      if (check !== content) throw new Error(`Restore verification failed for "${name}".`);
+    }
+  }
+
+  /* Restore selected records and preference files. Writes a pre-restore
+   * snapshot first, verifies every write, and rolls the whole batch back on
+   * failure. */
+  async function apply(storage, backup, keys, options) {
     if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
       throw new Error("Workspace storage is unavailable.");
     }
     if (!backup || !backup.records) throw new Error("Choose a validated backup before restoring.");
-    const selected = selectedKeys(backup, keys);
-    if (!selected.length) throw new Error("Select at least one record to restore.");
+    const selected = selectedEntries(backup, keys);
+    if (!selected.records.length && !selected.files.length) throw new Error("Select at least one record to restore.");
+    const opts = options || {};
+    if (selected.files.length && typeof opts.writeFile !== "function") {
+      throw new Error("Preference files can only be restored in the desktop app.");
+    }
 
-    const previous = {};
-    for (const key of selected) previous[key] = storage.getItem(key);
+    const previousRecords = {};
+    for (const key of selected.records) previousRecords[key] = storage.getItem(key);
+    const previousFiles = {};
+    for (const name of selected.files) previousFiles[name] = await readFileSafe(opts, name);
 
     const snapshot = {
-      version: 1,
+      version: 2,
       createdAt: new Date().toISOString(),
       note: "Written automatically before a workspace restore. One snapshot is kept; a later restore replaces it.",
-      records: previous,
+      records: previousRecords,
+      files: previousFiles,
     };
     try {
       storage.setItem(PRE_RESTORE_KEY, JSON.stringify(snapshot));
@@ -363,30 +538,141 @@
       throw new Error("Not enough local storage to save a pre-restore snapshot. Nothing was restored.");
     }
 
-    const written = [];
+    const writtenRecords = [];
+    const writtenFiles = [];
     try {
-      for (const key of selected) {
+      for (const key of selected.records) {
         storage.setItem(key, backup.records[key]);
-        written.push(key);
+        writtenRecords.push(key);
         if (storage.getItem(key) !== backup.records[key]) throw new Error(`Restore verification failed for "${key}".`);
       }
+      for (const name of selected.files) {
+        await writeFileChecked(opts, name, backup.files[name]);
+        writtenFiles.push(name);
+      }
     } catch (error) {
-      for (const key of written) {
+      for (const key of writtenRecords) {
         try {
-          if (previous[key] === null || previous[key] === undefined) storage.removeItem(key);
-          else storage.setItem(key, previous[key]);
+          if (previousRecords[key] === null || previousRecords[key] === undefined) storage.removeItem(key);
+          else storage.setItem(key, previousRecords[key]);
         } catch (_) { /* keep attempting the remaining rollback writes */ }
+      }
+      for (const name of writtenFiles) {
+        try { if (typeof opts.writeFile === "function") await opts.writeFile(name, previousFiles[name] === null || previousFiles[name] === undefined ? "" : previousFiles[name]); }
+        catch (_) { /* best effort */ }
       }
       try { storage.removeItem(PRE_RESTORE_KEY); } catch (_) { /* best effort */ }
       throw new Error(`Restore failed and was rolled back: ${error.message}`);
     }
 
-    return { restored: selected, preRestoreKey: PRE_RESTORE_KEY, snapshotCreatedAt: snapshot.createdAt };
+    return {
+      restored: selected.records,
+      restoredFiles: selected.files,
+      preRestoreKey: PRE_RESTORE_KEY,
+      snapshotCreatedAt: snapshot.createdAt,
+    };
+  }
+
+  /* Metadata for the undo affordance; null when no restore has run. */
+  function getRestorePoint(storage) {
+    try {
+      const raw = storage.getItem(PRE_RESTORE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || ![1, 2].includes(parsed.version) || typeof parsed.records !== "object" || parsed.records === null
+          || Array.isArray(parsed.records)) return null;
+      if (parsed.files !== undefined && (parsed.files === null || typeof parsed.files !== "object" || Array.isArray(parsed.files))) return null;
+      return {
+        createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : null,
+        recordCount: Object.keys(parsed.records).length,
+        fileCount: Object.keys(parsed.files || {}).length,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /* Undo the last restore from the pre-restore snapshot. Records that did not
+   * exist before are removed again; preference files that did not exist are
+   * written empty (the export command cannot delete files). */
+  async function restorePreRestore(storage, options) {
+    const raw = storage.getItem(PRE_RESTORE_KEY);
+    if (!raw) throw new Error("There is no restore to undo.");
+    let snapshot;
+    try { snapshot = JSON.parse(raw); } catch (_) { throw new Error("The pre-restore snapshot is unreadable and was left untouched."); }
+    if (!snapshot || ![1, 2].includes(snapshot.version) || typeof snapshot.records !== "object" || snapshot.records === null
+        || Array.isArray(snapshot.records)) {
+      throw new Error("The pre-restore snapshot is invalid and was left untouched.");
+    }
+    const fileSnapshots = snapshot.files || {};
+    if (fileSnapshots === null || typeof fileSnapshots !== "object" || Array.isArray(fileSnapshots)) {
+      throw new Error("The pre-restore snapshot is invalid and was left untouched.");
+    }
+
+    const recordNames = Object.keys(snapshot.records);
+    const snapshotFileNames = Object.keys(fileSnapshots);
+    for (const key of recordNames) {
+      if (!isAllowedKey(key)) throw new Error("The pre-restore snapshot contains an unsupported record key and was left untouched.");
+      const value = snapshot.records[key];
+      if (value !== null && typeof value !== "string") throw new Error("The pre-restore snapshot contains a non-text record and was left untouched.");
+    }
+    for (const name of snapshotFileNames) {
+      if (!isAllowedFile(name)) throw new Error("The pre-restore snapshot contains an unsupported preference file and was left untouched.");
+      const value = fileSnapshots[name];
+      if (value !== null && typeof value !== "string") throw new Error("The pre-restore snapshot contains a non-text preference file and was left untouched.");
+    }
+    if (snapshotFileNames.length && (!options || typeof options.writeFile !== "function")) {
+      throw new Error("Preference files can only be restored in the desktop app.");
+    }
+
+    /* Capture the current state so a failed undo can put it back. */
+    const currentRecords = {};
+    for (const key of recordNames) currentRecords[key] = storage.getItem(key);
+    const currentFiles = {};
+    for (const name of snapshotFileNames) currentFiles[name] = await readFileSafe(options, name);
+
+    const writtenRecords = [];
+    const writtenFiles = [];
+    try {
+      for (const key of recordNames) {
+        const value = snapshot.records[key];
+        if (value === null) {
+          if (typeof storage.removeItem === "function") storage.removeItem(key);
+        } else {
+          storage.setItem(key, value);
+        }
+        writtenRecords.push(key);
+        if ((storage.getItem(key) ?? null) !== value) throw new Error(`Undo verification failed for "${key}".`);
+      }
+      for (const name of snapshotFileNames) {
+        const value = fileSnapshots[name];
+        await writeFileChecked(options, name, value === null ? "" : value);
+        writtenFiles.push(name);
+      }
+    } catch (error) {
+      for (const key of writtenRecords) {
+        try {
+          if (currentRecords[key] === null || currentRecords[key] === undefined) storage.removeItem(key);
+          else storage.setItem(key, currentRecords[key]);
+        } catch (_) { /* best effort */ }
+      }
+      for (const name of writtenFiles) {
+        try { if (typeof options.writeFile === "function") await options.writeFile(name, currentFiles[name] == null ? "" : currentFiles[name]); }
+        catch (_) { /* best effort */ }
+      }
+      throw new Error(`Undo failed and was rolled back: ${error.message}`);
+    }
+
+    try { storage.removeItem(PRE_RESTORE_KEY); } catch (_) { /* best effort */ }
+    return { restoredRecords: recordNames, restoredFiles: snapshotFileNames };
   }
 
   const api = {
-    FORMAT, VERSION, PRE_RESTORE_KEY, SESSION_PREFIX, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, MAX_RECORDS,
-    CATALOG, build, inspect, preview, apply, describe, formatBytes, byteLength: bytes,
+    FORMAT, VERSION, READABLE_VERSIONS, PRE_RESTORE_KEY, SESSION_PREFIX,
+    MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, MAX_RECORDS, MAX_FILE_BYTES,
+    CATALOG, FILES, fileKey,
+    build, inspect, preview, apply, getRestorePoint, restorePreRestore,
+    describe, describeFile, formatBytes, byteLength: bytes,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof window !== "undefined") root.BeemuuWorkspaceBackup = api;
