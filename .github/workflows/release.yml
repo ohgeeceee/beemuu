@@ -112,8 +112,26 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref_name }}
+      # Every release ships a hand-written RELEASE_NOTES_vX.Y.Z.md, and the
+      # build job can only publish a generic body because tauri-action writes
+      # the draft before this job runs. Apply the notes here; if the file is
+      # missing from the tagged tree, publish anyway and say so out loud rather
+      # than silently shipping an empty release page.
       - name: Publish completed release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+        run: |
+          set -euo pipefail
+          NOTES="RELEASE_NOTES_${RELEASE_TAG}.md"
+          if [ -f "$NOTES" ]; then
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --draft=false --notes-file "$NOTES"
+            echo "Published $RELEASE_TAG with notes from $NOTES"
+          else
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            echo "::warning title=Release notes::$NOTES is not in the tagged tree — published with the generic body."
+          fi

@@ -50,6 +50,16 @@ end.
 
 Vehicle write capabilities remain refused: this session carries reads only.
 
+### Release process — curated notes now reach the release page
+
+`RELEASE_NOTES_vX.Y.Z.md` was written for every release but never applied: the
+build job hands the packer a generic body, and `publish-release` only
+un-drafted the release. Every release page up to and including v6.0.0 shipped
+that generic text while the curated notes sat in the repository. The publish
+job now checks out the tagged tree, applies `--notes-file` when the notes file
+is present, and warns instead of publishing silently when it is not. Guarded by
+`src/js/test/release_wiring.test.cjs`.
+
 ## [6.0.0] — 2026-12-03
 
 # BeeEmUu v6.0.0 — Cockpit
