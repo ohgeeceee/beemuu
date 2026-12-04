@@ -111,7 +111,7 @@ test("validateManifest rejects a __proto__ key without polluting Object.prototyp
 test("classifyCapability classifies the read set", () => {
   assert.equal(bridge.classifyCapability("read-vin"), "read");
   assert.equal(bridge.classifyCapability("read-dtc"), "read");
-  assert.equal(bridge.classifyCapability("subscribe-live"), "read");
+  assert.equal(bridge.classifyCapability("live-data"), "read");
 });
 
 test("classifyCapability classifies the write set", () => {
@@ -206,11 +206,11 @@ test("evaluateGrants reports an invalid manifest with nothing granted", () => {
  * ------------------------------------------------------------------ */
 
 test("consentPrompt emits one line per capability", () => {
-  const request = manifest({ capabilities: ["read-vin", "read-dtc", "subscribe-live"] });
+  const request = manifest({ capabilities: ["read-vin", "read-dtc", "live-data"] });
   const prompt = bridge.consentPrompt(request, bridge.evaluateGrants(request));
   assert.equal(prompt.lines.length, prompt.capabilities.length);
   assert.equal(prompt.lines.length, 3);
-  assert.deepEqual(prompt.capabilities, ["read-vin", "read-dtc", "subscribe-live"]);
+  assert.deepEqual(prompt.capabilities, ["read-vin", "read-dtc", "live-data"]);
   assert.equal(prompt.plugin_id, "com.example.dash");
 });
 
@@ -225,7 +225,7 @@ test("consentPrompt text carries no HTML tags", () => {
 });
 
 test("consentPrompt marks an all-read request read-only", () => {
-  const request = manifest({ capabilities: ["read-vin", "subscribe-live"] });
+  const request = manifest({ capabilities: ["read-vin", "live-data"] });
   const prompt = bridge.consentPrompt(request, bridge.evaluateGrants(request));
   assert.equal(prompt.risk, "read-only");
   assert.ok(prompt.lines.every((line) => line.includes("allowed")));
@@ -280,18 +280,18 @@ test("createRunner runs a granted read-dtc and returns the host result", () => {
   });
 });
 
-test("createRunner runs subscribe-live with the args it was handed", () => {
-  const request = manifest({ capabilities: ["subscribe-live"] });
+test("createRunner runs live-data with the args it was handed", () => {
+  const request = manifest({ capabilities: ["live-data"] });
   const seen = [];
   const runner = bridge.createRunner(request, bridge.evaluateGrants(request), host({
-    "subscribe-live": (args) => {
+    "live-data": (args) => {
       seen.push(args);
       return { token: "sub-1" };
     },
   }));
-  assert.deepEqual(runner.run({ capability: "subscribe-live", args: ["rpm", "coolant"] }), {
+  assert.deepEqual(runner.run({ capability: "live-data", args: ["rpm", "coolant"] }), {
     ok: true,
-    capability: "subscribe-live",
+    capability: "live-data",
     result: { token: "sub-1" },
   });
   assert.deepEqual(seen, [["rpm", "coolant"]]);
@@ -410,7 +410,7 @@ test("auditLines tolerates junk", () => {
  * ------------------------------------------------------------------ */
 
 test("READ_CAPABILITIES is exactly the three wired read capabilities", () => {
-  assert.deepEqual(bridge.READ_CAPABILITIES.slice().sort(), ["read-dtc", "read-vin", "subscribe-live"]);
+  assert.deepEqual(bridge.READ_CAPABILITIES.slice().sort(), ["live-data", "read-dtc", "read-vin"]);
 });
 
 test("KNOWN_CAPABILITIES includes the read set and the write set", () => {

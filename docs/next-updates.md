@@ -65,7 +65,20 @@ Do not label a cycle complete until its acceptance target is verified. Use
   A verified undo restores the snapshot. See
   [workspace-backup.md](workspace-backup.md). Verified by 16 store tests, 6
   jsdom panel tests, and a Playwright pass wired into CI.
-- Updates 8–10: acceptance targets above remain outstanding.
+- Update 8 (2026-12-04): one read-only session per plugin run resolves every
+  worker call — `readVin`/`readDtc` through `session.call`,
+  `subscribeLive` through a session token, release and shutdown through
+  `session.release` / `session.stop`. Grants are re-derived from the installed
+  manifest, so a frame that lies about its capabilities is refused; a refusal
+  the user recorded stays refused for the whole run. The decision layer's
+  `subscribe-live` was renamed to `live-data` to match the shipped runtime, the
+  positional-vs-args host adapter was fixed (it had made `subscribeLive` answer
+  `host_unavailable` silently), and the audit view now renders the stop event.
+  Verified by 11 vertical tests (real host, real frame bridge, real context), a
+  real-Chromium iframe pass (`scripts/test-plugin-session-browser.cjs`, wired
+  into the `plugins-browser` CI job) and the decision layer's own 40 tests. See
+  [plugin-session.md](plugin-session.md).
+- Updates 9–10: acceptance targets above remain outstanding.
 
 Follow-up baseline finding: resolved 2026-11-27 — the About modal in
 `src/index.html` now shows the current version and the correct

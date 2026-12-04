@@ -55,7 +55,7 @@
 const READ_CAPABILITIES = Object.freeze([
   "read-vin",
   "read-dtc",
-  "subscribe-live",
+  "live-data",
 ]);
 
 /* Every name here mutates the vehicle, so the module recognises it and
@@ -79,7 +79,7 @@ const KNOWN_CAPABILITIES = Object.freeze({
     summary: "Read stored fault codes. Read-only; never clears.",
     line: "read stored fault codes",
   }),
-  "subscribe-live": Object.freeze({
+  "live-data": Object.freeze({
     kind: "read",
     summary: "Subscribe to live parameter values.",
     line: "subscribe to live parameter values",
@@ -271,6 +271,12 @@ function reasonText(reason) {
       return "policy refuses it";
     case "denied_by_user":
       return "you declined it";
+    case "revoked":
+      return "the user withdrew it";
+    case "session_stopped":
+      return "the plugin was stopped";
+    case "unknown_method":
+      return "this build does not carry that method";
     case "not_granted":
     default:
       return "it was not granted";
@@ -416,6 +422,9 @@ function auditLines(events) {
       lines.push(event.ok
         ? `run ${name} (${classNote}) — allowed`
         : `run ${name} (${classNote}) — blocked: ${event.reason === "host_unavailable" ? "host function unavailable" : reasonText(event.reason)}`);
+    } else if (event.type === "stop") {
+      const released = Number(event.released) || 0;
+      lines.push(`stop — released ${released} subscription${released === 1 ? "" : "s"}`);
     }
   }
   return lines.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
