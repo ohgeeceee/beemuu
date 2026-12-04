@@ -42,8 +42,12 @@
 | Dec 14 – 20 | Update 3 open: hardware validation and coverage — evidence-record schema (chassis, firmware, adapter, parameter, units, result) — landed early (Nov 29, `docs/evidence/schema-uds.json` + validator + CI guard) | Schema reviewed against the existing `docs/evidence/` skeleton; no unverified coverage promoted |
 | Dec 21 – Jan 4 | Holiday pause. Community call for N52/N54/N62 bench reports (`docs/validation/n5x-real-car.md`, `n62-real-car.md`) | At least the call posted; reports are opportunistic, not gated |
 
-**Release candidate:** none. Update 2 closes into whatever version the
-maintainer cuts next; no version-surface work this month.
+**Release candidate:** **v5.6.0 — "Workspace Backup"** (update 7), staged
+2026-12-03: backup format v2 with opt-in preferences, restore preview,
+pre-restore snapshot and verified undo, plus the update 4–6 work that had been
+sitting unreleased. Tagging, installers and the VPS deploy remain the
+maintainer's Tier C call; update 2's real-cable bench pass is still the gate on
+the connection-recovery cycle.
 
 ## January 2027 — update 3 (evidence) + site content backlog
 
