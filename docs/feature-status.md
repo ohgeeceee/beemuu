@@ -6,6 +6,7 @@ This records source and integration evidence, not a real-car certification.
 | Area | Implemented evidence | Remaining boundary |
 |---|---|---|
 | Desktop diagnostics | `src/index.html`, `src/js/main.js`, Rust core: scan, faults, live data, logging, guided checks, snapshots | Hardware coverage depends on chassis, ECU firmware and profile validation. |
+| Shell (v6.0.0) | `shell_nav.js` (groups, command model, ranking, shortcuts, preference shape), `shell_boot.js` (rail labels, command palette, density, keyboard), CSS grid layout in `app.css` | Shell only: panels keep their interiors, no touch/mobile shell, and palette actions can only click controls that already exist. |
 | First scan | `src/js/first_scan_guide.js` | Connection recovery and stale-reading handling need further work. |
 | Vehicle history and repair comparison | Garage, diagnostic cases, passport, repair verification and snapshot comparison modules under `src/js/` | Cases restore local investigation records and session summaries; versioned workspace backup covers the local record stores, while full snapshot replay remains a separate workflow. |
 | Analysis panels | `v3_ui.js`, `v4_ui.js`, signal quality, drive cycle, fleet, provenance, sensor plausibility and consensus modules | Results depend on supplied evidence. A module or passing unit test is not hardware validation or a calibrated diagnostic probability. |
@@ -30,6 +31,13 @@ This records source and integration evidence, not a real-car certification.
   scans. Cold/warm and other tolerance or unit mismatches are surfaced. Missing
   conditions limit the comparison; neither a matched nor mismatched result is a
   repair confirmation.
+- **Shell (v6.0.0 "Cockpit"):** navigation is a grouped rail (Diagnose, Data,
+  Vehicle, Extend) with labels that follow the active mode, plus a command
+  palette (`Ctrl+K`), keyboard navigation (`Ctrl+B`, `Ctrl+1…9`,
+  `Ctrl+Shift+D`), a shortcut reference (`?`) and a shell preference store that
+  travels inside workspace backups. The rail is the pre-existing tab strip
+  restyled and reordered, so panel behaviour and saved-tab restore are
+  unchanged. 22 new tests (11 model, 11 jsdom) plus the chrome/theme audit.
 - **Workspace backup (update 7):** Vehicle Info exports the local record
   stores, plus opt-in `workspace.json` preferences, into one versioned JSON
   file and restores them through a checksum-verified preview with keep-local

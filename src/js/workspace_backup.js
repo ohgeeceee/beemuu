@@ -61,6 +61,7 @@
     { key: "beeemuu.triggers", label: "Log triggers", group: "Investigation data", json: true },
     { key: "beeemuu.mathChannels", label: "Math channels", group: "Investigation data", json: true },
     { key: "beeemuu.workspace", label: "Gauge layout", group: "Layout", json: true },
+    { key: "beeemuu.shell.v1", label: "Shell preferences", group: "Layout", json: true },
     { key: "beeemuu.plugins.v1", label: "Installed plugins", group: "Plugins", json: true },
     { key: "beeemuu.plugins.marketplace.v1", label: "Marketplace plugins and private data", group: "Plugins", json: true },
   ]);
@@ -160,6 +161,8 @@
       case "beeemuu.triggers": return `${count(value)} trigger(s)`;
       case "beeemuu.mathChannels": return `${count(value)} channel(s)`;
       case "beeemuu.workspace": return `${count(value && value.gauges)} gauge(s)`;
+      case "beeemuu.shell.v1":
+        return `${value && value.density === "compact" ? "compact" : "comfortable"} density · ${value && value.navCollapsed ? "rail hidden" : "rail shown"}`;
       case "beeemuu.plugins.v1": return `${count(value)} installed plugin(s)`;
       case "beeemuu.plugins.marketplace.v1": return `${count(value)} marketplace plugin(s)`;
       default:

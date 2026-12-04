@@ -13,7 +13,7 @@ The feature is deliberately narrower than "back up everything":
 |---|---|---|
 | Garage vehicles, diagnostic cases, repair comparisons, pending baseline | `workspace.json` preferences — theme, mode, active tab, connection and profile fields | **Exported log files** in `~/beeemuu-exports/` — they already have their own file workflow and can be much larger than localStorage. |
 | CBS timeline, service history, vehicle dossiers | Saved log sessions — they dominate file size | Marketplace registry cache — rebuildable network state, not user data. |
-| Adaptation drift, parameter-hunt findings, cold-start state, triggers, math channels, gauge layout | | Installed and marketplace plugins (with private data) are always included. |
+| Adaptation drift, parameter-hunt findings, cold-start state, triggers, math channels, gauge layout, shell preferences (rail state, density) | | Installed and marketplace plugins (with private data) are always included. |
 
 The in-app copy states the same boundary. A backup is a plain JSON document the
 user can inspect; it is never uploaded.

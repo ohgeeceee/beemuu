@@ -343,3 +343,23 @@ test("undo refuses an absent, corrupt, or unknown-key snapshot", async () => {
   await assert.rejects(() => backupApi.restorePreRestore(unknown), /unsupported record key/);
   assert.ok(unknown.getItem(backupApi.PRE_RESTORE_KEY));
 });
+
+test("the shell preference store travels with a backup and reads back summarised", async () => {
+  const store = storage({
+    "beeemuu.shell.v1": JSON.stringify({ navCollapsed: true, density: "compact", paletteSeen: true }),
+  });
+  const built = await backupApi.build(store);
+  assert.equal(built.records["beeemuu.shell.v1"], store.getItem("beeemuu.shell.v1"));
+
+  const item = built.items.find(entry => entry.key === "beeemuu.shell.v1");
+  assert.equal(item.group, "Layout");
+  assert.equal(item.label, "Shell preferences");
+  assert.match(item.summary, /compact density · rail hidden/);
+
+  const checked = await backupApi.inspect(JSON.stringify(built));
+  assert.equal(checked.ok, true);
+  assert.equal(checked.verified, true);
+
+  const rows = backupApi.preview(storage(), built);
+  assert.equal(rows.find(row => row.key === "beeemuu.shell.v1").status, "new");
+});

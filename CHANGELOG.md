@@ -7,6 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.0.0] — 2026-12-03
+
+# BeeEmUu v6.0.0 — Cockpit
+
+Released 2026-12-03.
+
+v6.0.0 is the shell release: the navigation, the command surface and the
+preference layer were rebuilt around the panels, and the work proposed for
+5.7–5.9 was absorbed into it rather than shipped as three chrome minors. See
+[docs/v5.7_to_v6.0_plan.md](docs/v5.7_to_v6.0_plan.md) for that decision and
+[docs/v6.0-shell.md](docs/v6.0-shell.md) for the design.
+
+## What's new
+
+- **Grouped navigation rail.** The flat tab strip becomes a left rail grouped
+  into Diagnose, Data, Vehicle and Extend, with a per-group hint. A group's
+  label disappears when the current mode hides every tab in it.
+- **Command palette (`Ctrl+K`).** Fuzzy search over every view and over the
+  controls the shell is allowed to reach — connect, export a backup, restore a
+  backup, discover ENET vehicles, refresh the marketplace, open Share / Export,
+  About. Enter runs the highlighted command; running an action switches to the
+  view that owns it first.
+- **Keyboard-first shell.** `Ctrl+B` hides or shows the rail, `Ctrl+1…9` jumps
+  to the nth visible view (skipping tabs the current mode hides), `Ctrl+Shift+D`
+  switches density, `?` opens the shortcut reference, `Esc` closes overlays.
+- **Density.** Comfortable / compact tightens the content and panel chrome.
+- **Shell preferences.** Rail state, density and palette use are remembered in
+  `beeemuu.shell.v1` and travel inside workspace backups.
+
+## Under the hood
+
+- `shell_nav.js` is a pure model (groups, commands, ranking, shortcuts,
+  preference shape) with 11 unit tests; `shell_boot.js` is the DOM layer with
+  11 jsdom tests. No panel code changed for the shell to work.
+- The rail is the existing `.tab` strip, restyled and reordered: `main.js`
+  keeps its handlers, `applyMode()` keeps its filtering, and saved-tab restore
+  is untouched.
+- The layout is a CSS grid on `<body>`; collapsed navigation sets the rail
+  column to zero, and `≤860px` collapses it regardless of the saved state.
+- A corrupt or partial shell store degrades to defaults; the store is capped at
+  512 bytes and a failed save is swallowed.
+- The shell adds no vehicle capability. Palette actions click existing controls
+  only, and vehicle writes remain out of scope.
+
+## Known limits
+
+- Panels keep their interiors; this release changes the shell around them.
+- No touch/mobile shell — the rail collapses, but a phone-sized diagnostic
+  surface needs its own adapter story.
+- Two themes only (light/dark). The token layer supports more.
+
+## Upgrade
+
+v5.1.0 and newer update themselves while no vehicle is connected — or use
+About → Updates → Check for updates. Manual installers for Windows (MSI,
+NSIS) and Linux (deb, AppImage) are attached, all signed.
+
 ## [5.6.0] — 2026-12-03
 
 # BeeEmUu v5.6.0 — Workspace Backup

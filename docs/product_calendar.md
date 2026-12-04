@@ -42,10 +42,13 @@
 | Dec 14 – 20 | Update 3 open: hardware validation and coverage — evidence-record schema (chassis, firmware, adapter, parameter, units, result) — landed early (Nov 29, `docs/evidence/schema-uds.json` + validator + CI guard) | Schema reviewed against the existing `docs/evidence/` skeleton; no unverified coverage promoted |
 | Dec 21 – Jan 4 | Holiday pause. Community call for N52/N54/N62 bench reports (`docs/validation/n5x-real-car.md`, `n62-real-car.md`) | At least the call posted; reports are opportunistic, not gated |
 
-**Release candidate:** **v5.6.0 — "Workspace Backup"** (update 7), staged
-2026-12-03: backup format v2 with opt-in preferences, restore preview,
-pre-restore snapshot and verified undo, plus the update 4–6 work that had been
-sitting unreleased. Tagging, installers and the VPS deploy remain the
+**Release candidate:** **v6.0.0 — "Cockpit"**, staged 2026-12-03: the grouped
+navigation rail, the `Ctrl+K` command palette, keyboard-first shell operation,
+comfortable/compact density and a shell preference store that rides in workspace
+backups. The proposed 5.7–5.9 chrome minors were absorbed into this release
+(`docs/v5.7_to_v6.0_plan.md`). It also carries the update 4–7 work merged before
+it: diagnostic cases, analysis explainability, repair verification and the
+workspace backup format. Tagging, installers and the VPS deploy remain the
 maintainer's Tier C call; update 2's real-cable bench pass is still the gate on
 the connection-recovery cycle.
 

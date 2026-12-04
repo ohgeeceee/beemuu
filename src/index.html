@@ -57,15 +57,29 @@
     </div>
   </header>
 
+  <!-- Cockpit command bar (v6.0.0) -->
+  <div class="shell-commandbar" role="toolbar" aria-label="Shell controls">
+    <button id="shell-rail-toggle" class="btn btn-small shell-tool" type="button" aria-expanded="true"
+      title="Hide or show the navigation rail (Ctrl+B)">⟨ Navigation</button>
+    <button id="shell-palette-open" class="shell-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K">
+      <span class="shell-search-label">Search or jump to…</span><kbd>Ctrl</kbd><kbd>K</kbd>
+    </button>
+    <span class="shell-spacer"></span>
+    <button id="shell-density" class="btn btn-small shell-tool" type="button" aria-pressed="false"
+      title="Switch comfortable / compact density (Ctrl+Shift+D)">◧ Comfortable</button>
+    <button id="shell-shortcuts-open" class="btn btn-small shell-tool" type="button" aria-haspopup="dialog"
+      aria-keyshortcuts="?">? Shortcuts</button>
+  </div>
+
   <!-- Tab bar -->
-  <nav class="tabbar">
+  <nav class="tabbar" aria-label="Workspace navigation">
     <button class="tab active" data-view="vehicle" data-mode="basic" data-i18n="tab_vehicle">Vehicle Test</button>
+    <button class="tab" data-view="diagnostics" data-mode="advanced" data-i18n="tab_diagnostics">Diagnostics</button>
+    <button class="tab" data-view="service" data-mode="advanced" data-i18n="tab_service">Service Functions</button>
     <button class="tab" data-view="live" data-mode="basic" data-i18n="tab_live">Live Data</button>
     <button class="tab" data-view="logging" data-mode="advanced" data-i18n="tab_logging">Logging</button>
     <button class="tab" data-view="explorer" data-mode="developer" data-i18n="tab_explorer">Parameter Explorer</button>
     <button class="tab" data-view="info" data-mode="basic" data-i18n="tab_info">Vehicle Info</button>
-    <button class="tab" data-view="service" data-mode="advanced" data-i18n="tab_service">Service Functions</button>
-    <button class="tab" data-view="diagnostics" data-mode="advanced" data-i18n="tab_diagnostics">Diagnostics</button>
     <button class="tab" data-view="snapshots" data-mode="advanced" data-i18n="tab_snapshots">Snapshots</button>
     <button class="tab" data-view="plugins" data-mode="basic">Plugins</button>
   </nav>
@@ -979,7 +993,7 @@
         <span class="brand-badge">◔</span>
         <div>
           <div class="brand-title">BeeEmUu</div>
-          <div class="brand-sub">Independent diagnostic tool for BMW vehicles · v5.6.0</div>
+          <div class="brand-sub">Independent diagnostic tool for BMW vehicles · v6.0.0</div>
         </div>
       </div>
       <div class="modal-body">
@@ -1195,5 +1209,32 @@
   <script src="js/marketplace_ui.js"></script>
   <script src="js/marketplace_boot.js"></script>
   <script src="js/cbs_boot.js"></script>
+
+  <!-- Command palette + shortcut reference (v6.0.0) -->
+  <div id="shell-palette" class="shell-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shell-palette-title">
+    <div class="shell-dialog">
+      <div class="shell-dialog-head">
+        <h2 id="shell-palette-title" class="shell-dialog-title">Command palette</h2>
+        <button id="shell-palette-close" class="btn btn-small shell-dialog-close" type="button" aria-label="Close the command palette">Close</button>
+      </div>
+      <label class="shell-field" for="shell-palette-input">Search views and actions</label>
+      <input id="shell-palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="fault · log · backup · plugin…" />
+      <ul id="shell-palette-results" class="shell-results" role="listbox" aria-label="Command results"></ul>
+      <p class="shell-dialog-foot">Enter runs the highlighted command · Esc closes</p>
+    </div>
+  </div>
+
+  <div id="shell-shortcuts" class="shell-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shell-shortcuts-title">
+    <div class="shell-dialog">
+      <div class="shell-dialog-head">
+        <h2 id="shell-shortcuts-title" class="shell-dialog-title">Keyboard shortcuts</h2>
+        <button id="shell-shortcuts-close" class="btn btn-small shell-dialog-close" type="button" aria-label="Close the shortcut reference">Close</button>
+      </div>
+      <ul id="shell-shortcuts-list" class="shell-shortcuts"></ul>
+    </div>
+  </div>
+
+  <script src="js/shell_nav.js"></script>
+  <script src="js/shell_boot.js"></script>
 </body>
 </html>

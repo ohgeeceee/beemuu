@@ -15,7 +15,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![No VC](https://img.shields.io/badge/no_VC-no_paywalls-critical.svg)](COMMUNITY_FRAMEWORK.md)
 [![Community-owned](https://img.shields.io/badge/community-owned-orange.svg)](CONTRIBUTORS.md)
-[![v5.6.0](https://img.shields.io/badge/release-v5.6.0-blue.svg)](CHANGELOG.md)
+[![v6.0.0](https://img.shields.io/badge/release-v6.0.0-blue.svg)](CHANGELOG.md)
 
 BeeEmUu (the binary is `beemuu`) is a desktop application — Tauri shell over a
 Rust core — for talking to your BMW's ECUs over OBD-II. It speaks **UDS**
@@ -153,16 +153,19 @@ The roadmap is the canonical source of truth for planned work —
 (`🟢 Ready`, `🟡 Needs research`, `✅ Done`). Don't trust this README
 section over the roadmap; it is a *summary*, not the spec.
 
-The current source version is **v5.6.0 — "Workspace Backup"** (2026-12-03).
-It exports Garage vehicles, diagnostic cases, repair evidence, service
-history, investigation stores, gauge layout and installed plugins into one
-versioned JSON backup with a SHA-256 checksum, a keep-local restore preview,
-a pre-restore snapshot and a verified undo; `workspace.json` preferences are
-opt-in. It includes the read-only analysis panels from v3.8–v4.3 and a plugin
-capability decision module. The installed API 1/2 plugin runtime still has
-no automatic access to VINs, fault records or live data; the module's
-presence does not enable host access. See [feature status](docs/feature-status.md)
-and [the plugin guide](docs/PLUGINS.md) for the integration boundary.
+The current source version is **v6.0.0 — "Cockpit"** (2026-12-03). It rebuilds
+the shell around the panels: a grouped navigation rail (Diagnose, Data, Vehicle,
+Extend), a command palette on `Ctrl+K` that reaches every view and the controls
+the shell may safely click, keyboard navigation with `Ctrl+1…9` and `Ctrl+B`,
+comfortable/compact density, and a shell preference store that rides along in
+workspace backups. The panels themselves keep their behaviour, and the backup
+work from v5.6.0 — one checksummed JSON file with a keep-local restore preview,
+a pre-restore snapshot and a verified undo — is included. So are the read-only
+analysis panels from v3.8–v4.3 and a plugin capability decision module. The
+installed API 1/2 plugin runtime still has no automatic access to VINs, fault
+records or live data; the module's presence does not enable host access. See
+[feature status](docs/feature-status.md) and
+[the plugin guide](docs/PLUGINS.md) for the integration boundary.
 
 Use the [download center](https://beemuu.com/downloads.html) to check published
 installer availability. At the 2026-10-19 baseline audit, the public v5.0.0
@@ -176,7 +179,7 @@ They analyze recorded evidence; they do not predict a future fault with a
 validated probability or prove whether a vehicle has been tuned.
 
 Changelog: [`CHANGELOG.md`](CHANGELOG.md). Current source version:
-**v5.6.0** (2026-12-03). See [feature status](docs/feature-status.md) for
+**v6.0.0** (2026-12-03). See [feature status](docs/feature-status.md) for
 implemented modules, integration limits and hardware-validation work.
 
 ---
