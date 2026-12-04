@@ -55,7 +55,17 @@ Do not label a cycle complete until its acceptance target is verified. Use
   matched, mismatched, partial, or insufficient operating-condition evidence.
   Cold/warm coolant mismatches and incompatible units are visible warnings;
   the result remains an evidence comparison, never a repair verdict.
-- Updates 7–10: acceptance targets above remain outstanding.
+- Update 7 (2026-12-03): a versioned workspace backup format exports Garage,
+  cases, repair evidence, service history, investigation stores, gauge layout
+  and installed plugins into one JSON file. Format v2 adds `workspace.json`
+  preferences as an explicit opt-in. Import verifies a SHA-256 checksum, refuses
+  unknown keys/files and future versions, previews each item as
+  new/changed/identical/not-checked, defaults changed items to keep-local,
+  writes a pre-restore snapshot, and rolls the whole batch back on failure.
+  A verified undo restores the snapshot. See
+  [workspace-backup.md](workspace-backup.md). Verified by 16 store tests, 6
+  jsdom panel tests, and a Playwright pass wired into CI.
+- Updates 8–10: acceptance targets above remain outstanding.
 
 Follow-up baseline finding: resolved 2026-11-27 — the About modal in
 `src/index.html` now shows the current version and the correct

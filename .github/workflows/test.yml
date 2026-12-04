@@ -72,6 +72,18 @@ jobs:
       - run: node scripts/test-plugins-browser.cjs
       - run: node scripts/test-connection-recovery.cjs
 
+  workspace-backup-browser:
+    name: Workspace backup browser pass
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/test-workspace-backup.cjs
+
   # ─── App-shell chrome + dark-theme regression guard ───
   # Every interactive control and chrome surface in src/index.html must be
   # matched by at least one AUTHORED CSS rule. The v0.20.0 audit found 79

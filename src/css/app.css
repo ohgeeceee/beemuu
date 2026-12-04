@@ -1516,6 +1516,30 @@ body[data-theme="dark"] .v4-hint { color: #9fb2c8; }
 .case-evidence-card { border:1px solid var(--border); border-radius:6px; padding:10px; }
 .case-evidence-card p { margin:5px 0; }
 #case-status { padding:0 10px; }
+
+/* Workspace backup (v5.6.0 update 7) */
+.backup-panel { min-width: 0; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 10px; }
+.backup-include { display: inline-flex; align-items: center; gap: 6px; }
+.backup-hint { margin: 0; padding: 0 10px; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+.backup-status { min-height: 18px; margin: 0; padding: 6px 10px 0; font-size: 12px; }
+.backup-status[data-kind="ok"] { color: var(--ok); }
+.backup-status[data-kind="err"] { color: var(--err); }
+#backup-preview { padding: 0 10px; overflow-x: auto; }
+.backup-summary { margin: 8px 0 6px; font-size: 12px; color: var(--heading-text); }
+.backup-warning { margin: 4px 0; font-size: 11.5px; color: var(--warn); }
+.backup-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.backup-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--border); }
+.backup-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.backup-group { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+.backup-size { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.backup-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px;
+  border: 1px solid currentColor; }
+.backup-pill.backup-new { color: var(--ok); }
+.backup-pill.backup-changed { color: var(--warn); }
+.backup-pill.backup-identical { color: var(--muted); }
+.backup-pill.backup-unknown { color: var(--muted); font-style: italic; }
 .analysis-evidence { margin:8px 10px 12px; border-top:1px solid var(--border); padding-top:7px; font-size:12px; }
 .analysis-evidence summary { cursor:pointer; color:var(--accent, #4da3ff); font-weight:600; }
 .analysis-evidence-body { padding-top:5px; }
