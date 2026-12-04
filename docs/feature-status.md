@@ -7,9 +7,10 @@ This records source and integration evidence, not a real-car certification.
 |---|---|---|
 | Desktop diagnostics | `src/index.html`, `src/js/main.js`, Rust core: scan, faults, live data, logging, guided checks, snapshots | Hardware coverage depends on chassis, ECU firmware and profile validation. |
 | First scan | `src/js/first_scan_guide.js` | Connection recovery and stale-reading handling need further work. |
-| Vehicle history and repair comparison | Garage, diagnostic cases, passport, repair verification and snapshot comparison modules under `src/js/` | Cases restore local investigation records and session summaries; full snapshot replay and versioned whole-workspace backup remain separate workflows. |
+| Vehicle history and repair comparison | Garage, diagnostic cases, passport, repair verification and snapshot comparison modules under `src/js/` | Cases restore local investigation records and session summaries; versioned workspace backup covers the local record stores, while full snapshot replay remains a separate workflow. |
 | Analysis panels | `v3_ui.js`, `v4_ui.js`, signal quality, drive cycle, fleet, provenance, sensor plausibility and consensus modules | Results depend on supplied evidence. A module or passing unit test is not hardware validation or a calibrated diagnostic probability. |
 | Installed plugins | `plugins_ui.js`, `plugin_runner.js`, API 1/2 package loader and registry client | Explicit JSON tools and data packs; no automatic vehicle host access. |
+| Workspace backup | `workspace_backup.js` (v1 format, SHA-256, allowlist, preview, pre-restore snapshot, rollback) + Vehicle Info panel | Local records only; exported log files and `workspace.json` preferences are excluded. Restore is refused while connected and needs an app restart. |
 | Capability decision layer | `plugin_capability_bridge.js`, `plugin_bridge.js`, `plugin_host.js`, Diagnostics review panel | Full installed-package consent, host binding and revocation need end-to-end integration verification. Vehicle write capabilities remain refused. |
 | Publisher trust | Package digest and source review | A digest is not a signature. Publisher signatures and author-key verification remain planned. |
 | Installers | Public GitHub release v5.0.0 exists | The release had zero attached assets when checked on 2026-10-19. Use the download center to inspect current availability; building from source remains documented. |
@@ -29,6 +30,11 @@ This records source and integration evidence, not a real-car certification.
   scans. Cold/warm and other tolerance or unit mismatches are surfaced. Missing
   conditions limit the comparison; neither a matched nor mismatched result is a
   repair confirmation.
+- **Workspace backup (update 7, slice 1):** Vehicle Info now exports the local
+  record stores into one versioned JSON file and restores them through a
+  checksum-verified preview with keep-local defaults, a pre-restore snapshot,
+  and batch rollback. Exported log files and device-local preferences remain
+  outside the format. See `docs/workspace-backup.md`.
 
 ## Hardware evidence still needed
 

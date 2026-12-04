@@ -10,6 +10,12 @@
 > Baseline: source version **v5.0.1**, calendar written **2026-11-27**.
 > Update 1 (v5 baseline) is done; update 2 (connection health and recovery)
 > is mid-cycle.
+>
+> **Re-baselined 2026-12-03:** updates 4–6 landed early (see
+> [next-updates.md](next-updates.md)), and update 7 (backup and restore)
+> opened with its first slice. The February/March rows below are therefore
+> ahead of schedule rather than binding; the December gate — update 2's
+> real-cable recovery pass on the bench car — is unchanged.
 
 ## How to read this
 

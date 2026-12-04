@@ -412,6 +412,23 @@
           <div id="repair-check-status" class="muted" role="status" aria-live="polite">Read vehicle fault memory to capture a repair comparison.</div>
           <div id="repair-check-list" class="repair-check-list" role="list" aria-label="Saved repair checks"></div>
         </div>
+        <div class="panel backup-panel" id="backup-panel" style="margin-top:12px">
+          <div class="panel-head"><span>Workspace backup</span><span class="muted">Local records only</span></div>
+          <p class="case-hint muted">Export the records this installation builds up — Garage vehicles, diagnostic cases, repair evidence, service history, investigation data and installed plugins — into one versioned JSON file. Exported log files and device-local connection preferences are not included.</p>
+          <div class="backup-actions">
+            <button id="backup-export" class="btn btn-small btn-primary" type="button">Export backup</button>
+            <label class="backup-include"><input type="checkbox" id="backup-include-sessions"> Include saved log sessions</label>
+            <button id="backup-choose" class="btn btn-small" type="button">Choose backup to restore…</button>
+            <input id="backup-file" type="file" accept="application/json,.json" hidden>
+          </div>
+          <p class="backup-hint">A restore writes only the records you tick, saves a pre-restore copy first, and is refused while connected to a vehicle. Restart BeeEmUu afterwards to load the restored data.</p>
+          <p id="backup-status" class="backup-status" role="status" aria-live="polite"></p>
+          <div id="backup-preview"></div>
+          <div class="backup-actions">
+            <button id="backup-apply" class="btn btn-small btn-primary" type="button" hidden disabled>Restore selected records</button>
+            <button id="backup-replace-all" class="btn btn-small btn-danger" type="button" hidden>Replace everything…</button>
+          </div>
+        </div>
         <div id="vehicle-info-options" class="muted" style="padding:8px 10px; font-size:12px"></div>
         <div class="panel" style="margin-top:12px">
           <div class="panel-head"><span data-i18n="cbs_timeline">Service timeline (Predictive CBS)</span><span class="muted" data-i18n="cbs_sub">When will each service item actually be due?</span></div>
@@ -1147,6 +1164,7 @@
   <script src="js/analysis_evidence.js"></script>
   <script src="js/garage.js"></script>
   <script src="js/diagnostic_cases.js"></script>
+  <script src="js/workspace_backup.js"></script>
   <script src="js/repair_verification.js"></script>
   <script src="js/plugins_registry_client.js"></script>
   <!-- Generated from community/profiles/*.toml by scripts/gen_signal_index.py.
@@ -1158,6 +1176,7 @@
   <script src="js/auto_update.bundle.js"></script>
   <script src="js/garage_boot.js"></script>
   <script src="js/diagnostic_cases_boot.js"></script>
+  <script src="js/workspace_backup_boot.js"></script>
   <script src="js/repair_verification_boot.js"></script>
   <script src="js/v3_ui.js"></script>
   <script src="js/v4_ui.js"></script>

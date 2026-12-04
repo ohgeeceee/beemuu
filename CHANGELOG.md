@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add a versioned workspace backup format covering Garage vehicles,
+  diagnostic cases, repair evidence, service history, investigation stores,
+  gauge layout, and installed plugins. Import verifies a SHA-256 checksum,
+  refuses unknown keys and unsupported versions, previews every record as
+  new/changed/identical, and defaults changed records to keep-local.
+- Add a pre-restore snapshot and all-or-nothing rollback to workspace restore;
+  a failed write leaves storage as it was and reports the rollback.
+- Add the Workspace backup panel under Vehicle Info with export, opt-in saved
+  log sessions, restore preview, and explicit replace-all confirmation.
 - Add Garage-linked diagnostic cases with restart-safe notes, fault captures,
   guided-check restore, and bounded session summaries.
 - Add expandable evidence and limitation summaries to v3/v4 diagnostic analysis
