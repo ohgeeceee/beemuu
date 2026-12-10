@@ -65,7 +65,7 @@ Do not label a cycle complete until its acceptance target is verified. Use
   A verified undo restores the snapshot. See
   [workspace-backup.md](workspace-backup.md). Verified by 16 store tests, 6
   jsdom panel tests, and a Playwright pass wired into CI.
-- Update 8 (2026-12-04): one read-only session per plugin run resolves every
+- Update 8 (2026-12-10): one read-only session per plugin run resolves every
   worker call — `readVin`/`readDtc` through `session.call`,
   `subscribeLive` through a session token, release and shutdown through
   `session.release` / `session.stop`. Grants are re-derived from the installed
@@ -78,7 +78,7 @@ Do not label a cycle complete until its acceptance target is verified. Use
   real-Chromium iframe pass (`scripts/test-plugin-session-browser.cjs`, wired
   into the `plugins-browser` CI job) and the decision layer's own 40 tests. See
   [plugin-session.md](plugin-session.md).
-- Update 9 (2026-12-04): every install/update now shows what changed about
+- Update 9 (2026-12-10): every install/update now shows what changed about
   trust before replacing anything — a renamed publisher, a newly requested
   capability, dropped official status, a downgrade, a same-version re-package or
   a moved download host are review items; a different package id is refused.
@@ -89,7 +89,7 @@ Do not label a cycle complete until its acceptance target is verified. Use
   next time. Verified by 17 model tests, 2 consent tests in the real jsdom UI,
   and a store round-trip guard. Per-plugin author signatures remain
   unimplemented; see [plugin-trust.md](plugin-trust.md).
-- Update 10 (2026-12-04): contributions now carry their own evidence.
+- Update 10 (2026-12-10): contributions now carry their own evidence.
   `templates/contribution/{plugin,data}` are complete, CI-validated submissions;
   `scripts/validate-contribution.cjs` refuses unknown keys, a missing reproduce
   command, a short `sourceCommit`, a capture whose bytes no longer match its

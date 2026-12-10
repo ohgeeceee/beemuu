@@ -43,19 +43,19 @@ This records source and integration evidence, not a real-car certification.
   file and restores them through a checksum-verified preview with keep-local
   defaults, a pre-restore snapshot, batch rollback, and a verified undo.
   Exported log files remain outside the format. See `docs/workspace-backup.md`.
-- **Read-only plugin session (update 8, 2026-12-04):** an installed package now
+- **Read-only plugin session (update 8, 2026-12-10):** an installed package now
   completes a consented host read through one session per run. Grants are
   re-derived from the installed manifest rather than the frame's claim, a
   refusal the user recorded stays refused for the run, revocation takes effect
   on the next call, live data reaches only the workers that asked for it, and
   stopping the run releases every subscription and removes the frame. Vehicle
   writes stay refused. See `docs/plugin-session.md`.
-- **Publisher review (update 9, 2026-12-04):** every install and update shows
+- **Publisher review (update 9, 2026-12-10):** every install and update shows
   what changed about trust — a renamed publisher, a newly requested capability,
   dropped official status, a downgrade, a same-version re-package or a moved
   download host — before anything is replaced; a different package id is
   refused. See `docs/plugin-trust.md`.
-- **Contribution evidence (update 10, 2026-12-04):** plugin and data
+- **Contribution evidence (update 10, 2026-12-10):** plugin and data
   contributions ship a `contribution.json` with their reproduce command and
   digest-verified captures, from templates that CI validates. See
   `docs/contributions.md`.

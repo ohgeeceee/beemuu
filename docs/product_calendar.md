@@ -42,7 +42,7 @@
 | Dec 14 – 20 | Update 3 open: hardware validation and coverage — evidence-record schema (chassis, firmware, adapter, parameter, units, result) — landed early (Nov 29, `docs/evidence/schema-uds.json` + validator + CI guard) | Schema reviewed against the existing `docs/evidence/` skeleton; no unverified coverage promoted |
 | Dec 21 – Jan 4 | Holiday pause. Community call for N52/N54/N62 bench reports (`docs/validation/n5x-real-car.md`, `n62-real-car.md`) | At least the call posted; reports are opportunistic, not gated |
 
-**Release candidate:** **v6.1.0 — "Trust and Evidence"**, staged 2026-12-04: the
+**Release candidate:** **v6.1.0 — "Trust and Evidence"**, staged 2026-12-10: the
 read-only plugin session (consent re-derived from the installed package,
 revocation, live-data tokens, an idempotent stop), the publisher and permission
 review shown before an update replaces a package, and the contribution templates

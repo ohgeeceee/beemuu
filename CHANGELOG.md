@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [6.1.0] — 2026-12-04
+## [6.1.0] — 2026-12-10
 
 # BeeEmUu v6.1.0 — Trust and Evidence
 
-Released 2026-12-04.
+Released 2026-12-10.
 
 v6.1.0 is the trust release. A marketplace plugin only reaches the vehicle
 through a session that carries its consent, its audit trail and its stop; an

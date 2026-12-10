@@ -1,6 +1,6 @@
 # BeeEmUu v6.1.0 — Trust and Evidence
 
-Released 2026-12-04.
+Released 2026-12-10.
 
 This release is about what a plugin is allowed to do, what changed in an update
 before you accept it, and whether a contribution's evidence is real.
