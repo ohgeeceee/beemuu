@@ -284,16 +284,25 @@ for that PID) — see Step 4 for the report shape.
 
 ## Step 4 — file the report
 
-Open a GitHub issue at
-`github.com/ohgeeceee/beemuu/issues/new` with the
-template:
+GitHub Issues are **disabled** on this repo (since 2026-10-19), so
+reports land one of two ways:
+
+1. **Reply on the community-call thread** — the December 2026 call for
+   N52/N54/N62 bench reports (`docs/validation/community-call-2026-12.md`)
+   lists where it was posted; reply there with the template below.
+2. **Open a PR directly** with an evidence pack —
+   `docs/evidence/<family>.json` per `docs/evidence/README.md`. This is
+   the fastest path: the pack IS the report, CI validates it, and the
+   coverage-ledger flip rides in the same PR.
+
+The report template:
 
 ```markdown
-### v0.14.5 N5x / E9x bench verification
+### N5x / E9x bench verification
 
 **Chassis:** E9x 325i / 328i / 330i (N52) or E9x 335i / E60 535i / E89 Z4 35i (N54)
 **Firmware:** [MSV70 / MSV80 (N52) or MSD80 / MSD81 (N54) version, e.g. from ISTA — or "unknown"]
-**Cable:** K+DCAN (INPA-compatible, FTDI-based)
+**Adapter:** K+DCAN (INPA-compatible, FTDI-based) — latency timer: [_ ms, from Device Manager]
 **Profile:** `n52` or `n54`
 **App version:** [from the about panel]
 
@@ -346,8 +355,16 @@ and `0x62` are within the per-engine WOT ranges;
 `0x5F` is monotonic since ignition) **removes the
 `[needs verification, N5x/E9x bench]` label from
 all four v0.14.5 PIDs (`0x5C`, `0x5E`, `0x5F`,
-`0x62`) in the next v0.14.x release cut** and is the
-gating evidence for the v0.14.5 cycle close.
+`0x62`) in the next release cut** and is the
+gating evidence for the cycle close. Since the
+evidence program landed (Nov 2026), the removal
+runs through the coverage ledger: the report
+becomes a `docs/evidence/` pack, the
+`docs/evidence/coverage.toml` entries for those
+params flip from the named gap to
+`status = "evidence"` (CI requires a `pass` record
+for each), and only then do the markers come off
+the profile.
 
 ### Failing report — the N52 BSD-not-supported failure mode
 

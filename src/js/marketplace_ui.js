@@ -36,6 +36,16 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   let sortBy = "name";
   let stagedSideload = null; // { pkg, sha256, fileName }
   let registryTrust = "";    // "verified" | "unsigned" | "unsupported" | "" (offline/cache)
+  const trustApi = window.BeemuuMarketplaceTrust || null;
+
+  /* What changed between the installed copy and this registry entry (update 9).
+   * Missing module degrades to "nothing to compare", never to silent trust. */
+  function reviewFor(current, entry) {
+    if (!trustApi) {
+      return { status: "install", level: "routine", requiresReview: false, changes: [], summary: "", refusal: null };
+    }
+    return trustApi.review(current || null, entry);
+  }
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -105,6 +115,9 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
   /* Build the stored entry for a verified package. Updates keep the enabled
    * flag and per-plugin data; brand-new installs always start disabled. */
   function storedEntryFor(entry, pkg, sha256, current) {
+    /* Keep where the bytes came from, so a later update can show a moved
+     * download host instead of silently trusting a new one. */
+    const downloadUrl = (entry.download && entry.download.url) || (current && current.downloadUrl) || null;
     return {
       manifest: {
         id: pkg.descriptor.id, name: pkg.descriptor.name, version: pkg.descriptor.version,
@@ -115,6 +128,7 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
       readme: pkg.readme,
       enabled: current ? current.enabled : false,
       sha256,
+      ...(downloadUrl ? { downloadUrl } : {}),
       installedAt: new Date().toISOString(),
       ...(current && current.data !== undefined ? { data: current.data } : {}),
     };
@@ -135,6 +149,27 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     const { entry, pkg, sha256 } = stagedInstall;
     const { notes } = capabilityNotes({ capabilities: pkg.descriptor.capabilities });
     const current = installed.find(e => e.manifest.id === entry.id);
+    const trust = reviewFor(current, entry);
+
+    if (trust.refusal) {
+      const refused = el("section", undefined, "plugin-trust-detail");
+      refused.append(el("h4", `${entry.name} ${entry.version}`), el("p", trust.refusal.message));
+      refused.append(el("p", "Nothing was downloaded into your workspace and nothing was stored.", "muted"));
+      detail.append(refused);
+      detail.append(button("Close", () => {
+        stagedInstall = null;
+        detail.replaceChildren();
+        status(`Install refused: ${trust.refusal.message}`);
+      }));
+      return;
+    }
+    if (trust.status === "same") {
+      const same = el("section", undefined, "plugin-trust-detail");
+      same.append(el("h4", `${entry.name} ${entry.version}`), el("p", trust.summary));
+      detail.append(same);
+      detail.append(button("Close", () => { stagedInstall = null; detail.replaceChildren(); status(trust.summary); }));
+      return;
+    }
 
     const box = el("section", undefined, "plugin-trust-detail");
     box.append(el("h4", `${entry.name} ${entry.version}`));
@@ -148,6 +183,15 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     for (const note of notes) box.append(el("p", note));
     box.append(el("p", `SHA-256 verified against the registry: ${sha256.slice(0, 16)}…`));
     if (current) box.append(el("p", `Installed version: ${current.manifest.version} — this will replace it. Your enable/disable choice is kept.`));
+    if (current) box.append(el("p", trust.summary, trust.requiresReview ? undefined : "muted"));
+    if (current && trust.requiresReview) {
+      const changed = el("details");
+      changed.append(el("summary", `What changed (${trust.changes.filter(change => change.review).length} to review)`));
+      for (const change of trust.changes) changed.append(el("p", `${change.review ? "Review: " : ""}${change.message}`));
+      box.append(changed);
+    } else if (current && trust.changes.length) {
+      for (const change of trust.changes) box.append(el("p", change.message, "muted"));
+    }
     box.append(el("p", current ? "A running copy is stopped before the update. Vehicle writes are never granted by this app." : "The plugin stays disabled until you enable it. Vehicle writes are never granted by this app."));
     detail.append(box);
 
@@ -180,9 +224,20 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     detail.replaceChildren();
     const box = el("section", undefined, "plugin-trust-detail");
     box.append(el("h4", `Update ${updates.length} plugins`));
+    /* Update 9: each entry is diffed against the installed copy first; an entry
+     * that is not this plugin is skipped and said so out loud. */
+    const accepted = [];
     for (const entry of updates) {
       const current = installed.find(e => e.manifest.id === entry.id);
+      const trust = reviewFor(current, entry);
+      if (trust.refusal) {
+        box.append(el("p", `${entry.name}: skipped — ${trust.refusal.message}`, "muted"));
+        continue;
+      }
+      accepted.push(entry);
       box.append(el("p", `${entry.name}: ${current.manifest.version} → ${entry.version}`));
+      box.append(el("p", trust.summary, trust.requiresReview ? undefined : "muted"));
+      for (const change of trust.changes.filter(item => item.review)) box.append(el("p", `Review: ${change.message}`));
       if (entry.changelog) {
         const changes = el("details");
         changes.append(el("summary", `What's new in ${entry.version}`), el("pre", entry.changelog, "plugin-output"));
@@ -194,8 +249,10 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     box.append(el("p", "Each package is SHA-256 verified against the registry before install. Enable/disable choices are kept; running plugins are stopped first. A plugin that fails to download is left at its current version."));
     detail.append(box);
     detail.append(
-      button(`Confirm — update ${updates.length} plugins`, () => runUpdateAll(updates)),
-      button("Cancel", () => { detail.replaceChildren(); status("Update all cancelled. Nothing was changed."); }),
+      ...(accepted.length
+        ? [button(`Confirm — update ${accepted.length} plugin${accepted.length === 1 ? "" : "s"}`, () => runUpdateAll(accepted))]
+        : []),
+      button("Close", () => { detail.replaceChildren(); status(accepted.length ? "Update all cancelled. Nothing was changed." : "Nothing to update — every candidate was refused."); }),
     );
   }
 
@@ -256,7 +313,14 @@ window.mountBeemuuMarketplace = async function ({ host, appVersion }) {
     box.append(el("p", `Source: local file ${fileName}. Unverified source — this archive did not come from plugins.beemuu.com, so there is no registry digest to compare. Install only if you trust where you obtained it.`));
     box.append(el("p", `SHA-256 of the file you selected: ${sha256}`));
     for (const note of notes) box.append(el("p", note));
+    const sideloadTrust = reviewFor(current, d);
     if (current) box.append(el("p", `Installed version: ${current.manifest.version} — this will replace it. Your enable/disable choice is kept.`));
+    if (current && sideloadTrust.requiresReview) {
+      const changed = el("details");
+      changed.append(el("summary", `What changed (${sideloadTrust.changes.filter(change => change.review).length} to review)`));
+      for (const change of sideloadTrust.changes) changed.append(el("p", `${change.review ? "Review: " : ""}${change.message}`));
+      box.append(changed);
+    }
     box.append(el("p", current ? "A running copy is stopped before the replace. Vehicle writes are never granted by this app." : "The plugin stays disabled until you enable it. Vehicle writes are never granted by this app."));
     detail.append(box);
 

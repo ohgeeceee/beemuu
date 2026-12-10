@@ -60,6 +60,35 @@ job now checks out the tagged tree, applies `--notes-file` when the notes file
 is present, and warns instead of publishing silently when it is not. Guarded by
 `src/js/test/release_wiring.test.cjs`.
 
+### Update 9 — publisher and permission review
+
+An update no longer arrives as "Installed version X — this will replace it".
+It arrives as a list of what actually changed about trust, and nothing is
+replaced silently.
+
+- **New `src/js/marketplace_trust.js`** — compares the installed record with
+  the incoming registry entry: publisher change, capability added, official
+  status dropped, downgrade, same version with different bytes, and a moved
+  download host are review items; removed capabilities and the version move are
+  reported. A different package id is refused outright. `routine` / `review` /
+  `refused` verdicts, plain-text `describe()`.
+- **Consent panels show it.** Registry install-update, update-all and sideload
+  all render the review; update-all skips an entry that is not that plugin and
+  counts only the accepted ones on the confirm button.
+- **Installs record where the bytes came from.** `downloadUrl` is stored beside
+  the digest so a later update can report a moved host. Older records keep
+  their exact shape and the check is skipped rather than guessed.
+- **One capability vocabulary, again.** The model names capabilities and never
+  classifies them; the grant table stays the single place that decides what is
+  grantable.
+- **Verification.** 17 model tests, 2 consent tests in the real jsdom UI, and a
+  store round-trip guard. Full suite: 1297 tests, 1296 pass, 1 known platform
+  skip.
+
+Per-plugin author signatures remain unimplemented and are stated as such: a
+package's trust still runs through the signed registry and its digest. See
+[docs/plugin-trust.md](docs/plugin-trust.md).
+
 ## [6.0.0] — 2026-12-03
 
 # BeeEmUu v6.0.0 — Cockpit

@@ -78,7 +78,18 @@ Do not label a cycle complete until its acceptance target is verified. Use
   real-Chromium iframe pass (`scripts/test-plugin-session-browser.cjs`, wired
   into the `plugins-browser` CI job) and the decision layer's own 40 tests. See
   [plugin-session.md](plugin-session.md).
-- Updates 9–10: acceptance targets above remain outstanding.
+- Update 9 (2026-12-04): every install/update now shows what changed about
+  trust before replacing anything — a renamed publisher, a newly requested
+  capability, dropped official status, a downgrade, a same-version re-package or
+  a moved download host are review items; a different package id is refused.
+  `marketplace_trust.js` compares the installed record with the registry entry
+  and names capabilities without classifying them, so the grant table remains
+  the single authority. Update-all skips refused entries and counts only the
+  accepted ones. Installs now record `downloadUrl` so a moved host is visible
+  next time. Verified by 17 model tests, 2 consent tests in the real jsdom UI,
+  and a store round-trip guard. Per-plugin author signatures remain
+  unimplemented; see [plugin-trust.md](plugin-trust.md).
+- Update 10: acceptance target above remains outstanding.
 
 Follow-up baseline finding: resolved 2026-11-27 — the About modal in
 `src/index.html` now shows the current version and the correct

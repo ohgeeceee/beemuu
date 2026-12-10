@@ -76,6 +76,9 @@
       readme: typeof raw.readme === "string" ? raw.readme : null,
       enabled: raw.enabled,
       sha256: raw.sha256,
+      /* Optional: only newer installs recorded where the archive came from, and
+       * records that never had it keep their exact old shape. */
+      ...(typeof raw.downloadUrl === "string" && /^https:\/\/\S+$/.test(raw.downloadUrl) ? { downloadUrl: raw.downloadUrl } : {}),
       installedAt: typeof raw.installedAt === "string" ? raw.installedAt : null,
       ...(data === undefined ? {} : { data }),
     };

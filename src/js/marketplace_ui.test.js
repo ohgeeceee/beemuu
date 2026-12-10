@@ -66,6 +66,7 @@ function makeDom({ installed = [], cache = null, fetchImpl = offline } = {}) {
   w.BeemuuMarketplaceZip = require("./marketplace_zip.js");
   w.BeemuuMarketplaceRunner = require("./marketplace_runner.js");
   w.BeemuuMarketplaceVerify = require("./marketplace_verify.js");
+  w.BeemuuMarketplaceTrust = require("./marketplace_trust.js");
   if (installed.length) storeApi.save(w.localStorage, installed);
   if (cache) storeApi.saveRegistryCache(w.localStorage, cache.entries, cache.fetchedAt);
   w.fetch = fetchImpl;
@@ -429,4 +430,62 @@ test("plugin cards show package/data sizes and clear data only after consent", a
   assert.equal(stored[0].enabled, true, "clearing data preserves the enabled choice");
   assert.equal(gridButton(w, "Clear plugin data"), undefined, "empty data has no clear action");
   assert.match(statusText(w), /data cleared.*remains installed/);
+});
+
+/* ---- update 9: what changed since the installed copy ---- */
+
+test("an update that asks for a new capability is shown as a review item", async () => {
+  const zipBytes = buildZip({
+    "plugin.json": JSON.stringify({ id: "dtc-explainer", name: "DTC Explainer", version: "2.0.0", entry: "main.js", capabilities: ["read-dtc", "read-vin"] }),
+    "main.js": "export function activate() {}",
+  });
+  const sha = await zipApi.sha256Hex(zipBytes);
+  const entry = registryEntry({
+    version: "2.0.0",
+    capabilities: ["read-dtc", "read-vin"],
+    download: { url: "https://example.com/dl.zip", sha256: sha, sizeBytes: zipBytes.length },
+  });
+  const registryBytes = new TextEncoder().encode(JSON.stringify({ plugins: [entry] }));
+  const fetchImpl = async url => {
+    if (url.endsWith(".sig")) return { ok: false };
+    if (url.endsWith("dl.zip")) return { ok: true, arrayBuffer: async () => zipBytes };
+    return { ok: true, arrayBuffer: async () => registryBytes };
+  };
+  const dom = makeDom({ installed: [installedEntry()], fetchImpl });
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "6.0.0" });
+
+  gridButton(w, "Update").dispatchEvent(new w.Event("click"));
+  await until(() => assert.match(detailText(w), /What changed \(1 to review\)/));
+  const review = detailText(w);
+  assert.match(review, /Review: This update asks for "read-vin"/);
+  assert.match(review, /Confirm — replace installed plugin/, "a review is a warning, not a block");
+});
+
+test("an update under a different publisher name names both publishers", async () => {
+  const zipBytes = buildZip({
+    "plugin.json": JSON.stringify({ id: "dtc-explainer", name: "DTC Explainer", version: "2.0.0", entry: "main.js", capabilities: ["read-dtc"] }),
+    "main.js": "export function activate() {}",
+  });
+  const sha = await zipApi.sha256Hex(zipBytes);
+  const entry = registryEntry({
+    version: "2.0.0",
+    author: "renamed-owner",
+    download: { url: "https://example.com/dl.zip", sha256: sha, sizeBytes: zipBytes.length },
+  });
+  const registryBytes = new TextEncoder().encode(JSON.stringify({ plugins: [entry] }));
+  const fetchImpl = async url => {
+    if (url.endsWith(".sig")) return { ok: false };
+    if (url.endsWith("dl.zip")) return { ok: true, arrayBuffer: async () => zipBytes };
+    return { ok: true, arrayBuffer: async () => registryBytes };
+  };
+  const dom = makeDom({ installed: [installedEntry()], fetchImpl });
+  const w = dom.window;
+  await w.mountBeemuuMarketplace({ host: {}, appVersion: "6.0.0" });
+
+  gridButton(w, "Update").dispatchEvent(new w.Event("click"));
+  await until(() => assert.match(detailText(w), /Publisher changed/));
+  const review = detailText(w);
+  assert.match(review, /"ohgeeceee"/);
+  assert.match(review, /"renamed-owner"/);
 });

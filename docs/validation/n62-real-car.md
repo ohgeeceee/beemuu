@@ -178,15 +178,25 @@ PID) — see Step 4 for the report shape.
 
 ## Step 4 — file the report
 
-Open a GitHub issue at
-`github.com/ohgeeceee/beemuu/issues/new` with the template:
+GitHub Issues are **disabled** on this repo (since 2026-10-19), so
+reports land one of two ways:
+
+1. **Reply on the community-call thread** — the December 2026 call for
+   N52/N54/N62 bench reports (`docs/validation/community-call-2026-12.md`)
+   lists where it was posted; reply there with the template below.
+2. **Open a PR directly** with an evidence pack —
+   `docs/evidence/<family>.json` per `docs/evidence/README.md`. The pack
+   IS the report; CI validates it, and the coverage-ledger flip rides
+   in the same PR.
+
+The report template:
 
 ```markdown
-### v0.14.2 N62 / E70 bench verification
+### N62 / E70 bench verification
 
 **Chassis:** E70 X5 4.8i / N62 / ME9.2 (or E60 545i / E65 750i)
 **Firmware:** [MSV80 version, e.g. from ISTA — or "unknown"]
-**Cable:** K+DCAN (INPA-compatible, FTDI-based)
+**Adapter:** K+DCAN (INPA-compatible, FTDI-based) — latency timer: [_ ms, from Device Manager]
 **Profile:** `n62`
 **App version:** [from the about panel]
 
@@ -235,8 +245,12 @@ temp matches IAT at key-on and reaches 95–110 °C at idle cruise;
 since ignition; `0x62` ≈ 1–2 g/s at idle and 40–70 g/s at WOT)
 **removes the `[needs verification, N62/E70 bench]` label from all
 four v0.14.2/v0.14.3 PIDs (`0x5C`, `0x5E`, `0x5F`, `0x62`) in the
-next v0.14.x release cut** and is the gating evidence for the
-v0.14.4 cycle ("N62 Bench Verification") that consumes the report.
+next release cut**. Since the evidence program landed (Nov 2026),
+the removal runs through the coverage ledger: the report becomes a
+`docs/evidence/` pack, the `docs/evidence/coverage.toml` entries for
+those params flip from the named gap to `status = "evidence"` (CI
+requires a `pass` record for each), and only then do the markers
+come off the profile.
 
 A failing report (oil temp returns `-40 °C`, any of `0x5E` / `0x5F`
 / `0x62` returns an NRC, or the fuel-rate gauges read wildly off)
@@ -268,7 +282,7 @@ response bytes via the **Parameter Explorer**
   (`protocol::nrc_from_error`) + async `remove_profile_pid`
   Tauri command (slice 3a, PR #187); frontend consumer of both
   (per-PID dim + remove UI in `src/js/main.js::pollOnce` +
-  `src/js/live_data_panel.js`) is **slice 3b, still open**.
+  `src/js/live_data_panel.js`) **shipped in v0.14.3 PR #190**.
 - v0.14.0 broadcast harness (for users who eventually get an
   OBDLink SX on the same chassis): `docs/validation/can-broadcast.md`
 - Decoder spec: `docs/DECODE_FUNCTIONS.md` §10 (`u16_fiftieths`),
