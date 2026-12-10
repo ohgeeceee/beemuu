@@ -1,0 +1,10 @@
+{
+  "id": "example-plugin",
+  "name": "Example Plugin",
+  "version": "0.1.0",
+  "entry": "main.js",
+  "author": "example-contributor",
+  "description": "A minimal plugin package used as the contribution template.",
+  "category": "tools",
+  "capabilities": []
+}

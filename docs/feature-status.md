@@ -50,6 +50,15 @@ This records source and integration evidence, not a real-car certification.
   on the next call, live data reaches only the workers that asked for it, and
   stopping the run releases every subscription and removes the frame. Vehicle
   writes stay refused. See `docs/plugin-session.md`.
+- **Publisher review (update 9, 2026-12-04):** every install and update shows
+  what changed about trust — a renamed publisher, a newly requested capability,
+  dropped official status, a downgrade, a same-version re-package or a moved
+  download host — before anything is replaced; a different package id is
+  refused. See `docs/plugin-trust.md`.
+- **Contribution evidence (update 10, 2026-12-04):** plugin and data
+  contributions ship a `contribution.json` with their reproduce command and
+  digest-verified captures, from templates that CI validates. See
+  `docs/contributions.md`.
 
 ## Hardware evidence still needed
 

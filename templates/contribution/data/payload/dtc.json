@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "source": "BeeEmUu simulator fault read",
+  "entries": [
+    { "code": "2A82", "text": "VANOS inlet, bank 1 — plausibility", "severity": "warning" },
+    { "code": "29CC", "text": "Misfire, cylinder 6 — pending", "severity": "warning" }
+  ]
+}

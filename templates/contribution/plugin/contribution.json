@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "plugin",
+  "id": "example-plugin",
+  "version": "0.1.0",
+  "submittedBy": "example-contributor",
+  "sourceCommit": "4ee07a540fc6dbc024f4c5384df2280f818ca3f2",
+  "reproduce": {
+    "command": "node scripts/validate-contribution.cjs templates/contribution/plugin",
+    "tool": "node 24",
+    "notes": "The commit sha above is a fixed example so this template validates as-is; replace it with the commit your work is based on."
+  },
+  "captures": [
+    {
+      "path": "captures/scan.json",
+      "sha256": "899d5f81b4614e5b4903f10b10f35240b630c627254ce78c75fd57c6edf0ca96",
+      "chassis": "F30",
+      "note": "Simulator fault read used as the fixture this template ships with."
+    }
+  ]
+}

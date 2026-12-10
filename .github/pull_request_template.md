@@ -12,6 +12,13 @@
 - [ ] Original / community-derived knowledge, **not** from ISTA or other
       proprietary software
 
+## For plugin or data-pack submissions (templates/contribution/)
+
+- [ ] The submission carries a `contribution.json` (copy `templates/contribution/`)
+- [ ] `node scripts/validate-contribution.cjs <submission dir>` passes
+- [ ] Every capture is listed with its sha256, and the PR says what it was captured from
+- [ ] For a plugin: declared capabilities are only those the feature actually uses
+
 ## For code contributions
 
 - [ ] `cargo fmt` and `cargo clippy` are clean

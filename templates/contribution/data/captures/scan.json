@@ -1,0 +1,10 @@
+{
+  "tool": "BeeEmUu simulator",
+  "read": "readDtc",
+  "captured_at": "2026-12-04T00:00:00Z",
+  "vehicle": { "chassis": "F30", "engine": "N55", "source": "simulator" },
+  "result": [
+    { "code": "2A82", "status": "stored" },
+    { "code": "29CC", "status": "pending" }
+  ]
+}

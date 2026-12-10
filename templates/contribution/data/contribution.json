@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "kind": "data",
+  "id": "example-dtc-pack",
+  "submittedBy": "example-contributor",
+  "sourceCommit": "4ee07a540fc6dbc024f4c5384df2280f818ca3f2",
+  "reproduce": {
+    "command": "node scripts/validate-contribution.cjs templates/contribution/data",
+    "tool": "node 24",
+    "notes": "The commit sha above is a fixed example so this template validates as-is; replace it with the commit your work is based on."
+  },
+  "payload": {
+    "path": "payload/dtc.json",
+    "sha256": "bd8dcadcff505bcd1332a9b7721555573ad6331685991bb25ff012b138ab3921"
+  },
+  "captures": [
+    {
+      "path": "captures/scan.json",
+      "sha256": "93319888b6c685c46bf406926759551f4e9045520645a38ad10d8bdf83953011",
+      "chassis": "F30",
+      "note": "The fault read this data pack was derived from."
+    }
+  ]
+}

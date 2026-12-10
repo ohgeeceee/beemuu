@@ -89,7 +89,21 @@ Do not label a cycle complete until its acceptance target is verified. Use
   next time. Verified by 17 model tests, 2 consent tests in the real jsdom UI,
   and a store round-trip guard. Per-plugin author signatures remain
   unimplemented; see [plugin-trust.md](plugin-trust.md).
-- Update 10: acceptance target above remains outstanding.
+- Update 10 (2026-12-04): contributions now carry their own evidence.
+  `templates/contribution/{plugin,data}` are complete, CI-validated submissions;
+  `scripts/validate-contribution.cjs` refuses unknown keys, a missing reproduce
+  command, a short `sourceCommit`, a capture whose bytes no longer match its
+  recorded digest, a path that escapes the submission, a `plugin.json` that
+  disagrees with the record, an unknown capability (checked against
+  `plugin_capabilities.js`) and a data payload with a stale digest. The
+  pull-request template asks for the contract, the `js` CI job validates both
+  templates, and 17 tests prove each refusal. See
+  [contributions.md](contributions.md).
+
+All ten updates now have their submission-side machinery. Still open, and
+stated as such: update 2's adapter health probe and automatic reconnect (Tier B,
+needs a real cable), and update 3's real-car captures and bench pass — no
+unverified profile coverage has been promoted.
 
 Follow-up baseline finding: resolved 2026-11-27 — the About modal in
 `src/index.html` now shows the current version and the correct

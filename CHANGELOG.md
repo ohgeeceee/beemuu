@@ -89,6 +89,32 @@ Per-plugin author signatures remain unimplemented and are stated as such: a
 package's trust still runs through the signed registry and its digest. See
 [docs/plugin-trust.md](docs/plugin-trust.md).
 
+### Update 10 — evidence-backed contributions
+
+A plugin or data contribution now carries its own evidence, and CI checks it.
+
+- **Templates.** `templates/contribution/plugin/` and
+  `templates/contribution/data/` are complete, valid submissions a contributor
+  copies: `contribution.json`, the package or payload, and at least one capture
+  with a digest.
+- **New `scripts/validate-contribution.cjs`.** Refuses unknown keys, a missing
+  or short `sourceCommit`, a missing reproduce command, an empty capture list, a
+  capture whose bytes no longer match its recorded `sha256`, a path that escapes
+  the submission, a `plugin.json` that disagrees with the record, a capability
+  the app does not know, and a data payload whose digest does not match. The
+  capability list is read from `plugin_capabilities.js`, so a submission is
+  validated against the vocabulary the runtime actually enforces.
+- **Wired into review and CI.** The pull-request template asks for the
+  submission contract, the `js` CI job validates both shipped templates, and
+  the validator's own 17 tests build throwaway submissions to prove each
+  refusal.
+- **Documented.** `docs/contributions.md` is the contract; it states plainly
+  what the validator checks (traceability, containment, agreement, vocabulary)
+  and what it does not (running the plugin, judging a capture's correctness,
+  signing anything).
+
+Full suite: 1314 tests, 1313 pass, 1 known platform skip.
+
 ## [6.0.0] — 2026-12-03
 
 # BeeEmUu v6.0.0 — Cockpit
