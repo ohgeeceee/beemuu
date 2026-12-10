@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.0] — 2026-12-04
+
+# BeeEmUu v6.1.0 — Trust and Evidence
+
+Released 2026-12-04.
+
+v6.1.0 is the trust release. A marketplace plugin only reaches the vehicle
+through a session that carries its consent, its audit trail and its stop; an
+update shows what changed about its publisher and permissions before it
+replaces anything; and a contribution now carries digest-verified evidence
+instead of a claim in a pull request. It also fixes the release pipeline that
+had been publishing boilerplate in place of these notes.
+
+## Upgrade
+
+v5.1.0 and newer update themselves while no vehicle is connected — or use
+About → Updates → Check for updates. Manual installers for Windows (MSI, NSIS)
+and Linux (deb, AppImage) are attached, all signed.
+
+## What's inside
+
+- **Read-only plugin session** — one session per run; grants re-derived from the
+  installed manifest, revocation that takes effect on the next call, live data
+  delivered only to the workers that asked for it, an idempotent stop, and an
+  audit trail the Diagnostics panel can show.
+- **Publisher and permission review** — a renamed publisher, a newly requested
+  capability, dropped official status, a downgrade, a same-version re-package or
+  a moved download host is shown before anything is replaced.
+- **Evidence-backed contributions** — templates plus a validator that re-hashes
+  every capture, refuses paths that escape the submission, and checks declared
+  capabilities against the vocabulary the app actually enforces.
+- **Release notes on the release page** — the curated notes file is now applied
+  at publish time, and a missing one warns instead of shipping silently.
+
 ### Update 8 — read-only plugin integration
 
 An installed package now completes a consented host read through one session

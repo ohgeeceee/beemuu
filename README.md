@@ -15,7 +15,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![No VC](https://img.shields.io/badge/no_VC-no_paywalls-critical.svg)](COMMUNITY_FRAMEWORK.md)
 [![Community-owned](https://img.shields.io/badge/community-owned-orange.svg)](CONTRIBUTORS.md)
-[![v6.0.0](https://img.shields.io/badge/release-v6.0.0-blue.svg)](CHANGELOG.md)
+[![v6.1.0](https://img.shields.io/badge/release-v6.1.0-blue.svg)](CHANGELOG.md)
 
 BeeEmUu (the binary is `beemuu`) is a desktop application — Tauri shell over a
 Rust core — for talking to your BMW's ECUs over OBD-II. It speaks **UDS**
@@ -153,17 +153,20 @@ The roadmap is the canonical source of truth for planned work —
 (`🟢 Ready`, `🟡 Needs research`, `✅ Done`). Don't trust this README
 section over the roadmap; it is a *summary*, not the spec.
 
-The current source version is **v6.0.0 — "Cockpit"** (2026-12-03). It rebuilds
-the shell around the panels: a grouped navigation rail (Diagnose, Data, Vehicle,
-Extend), a command palette on `Ctrl+K` that reaches every view and the controls
-the shell may safely click, keyboard navigation with `Ctrl+1…9` and `Ctrl+B`,
-comfortable/compact density, and a shell preference store that rides along in
-workspace backups. The panels themselves keep their behaviour, and the backup
-work from v5.6.0 — one checksummed JSON file with a keep-local restore preview,
-a pre-restore snapshot and a verified undo — is included. So are the read-only
-analysis panels from v3.8–v4.3 and a plugin capability decision module. The
-installed API 1/2 plugin runtime still has no automatic access to VINs, fault
-records or live data; the module's presence does not enable host access. See
+The current source version is **v6.1.0 — "Trust and Evidence"** (2026-12-04). It
+adds the trust layer around plugins and contributions: a marketplace package
+runs inside a read-only session that carries its consent, an audit trail and an
+idempotent stop, and an update shows what changed about its publisher and
+permissions — a renamed author, a newly requested capability, dropped official
+status, a downgrade, a same-version re-package or a moved download host — before
+it replaces anything. A contribution ships a `contribution.json` whose captures a
+validator re-hashes, so a plugin or data submission carries its evidence instead
+of asserting it. The v6.0.0 Cockpit shell, the v5.6.0 workspace backup (one
+checksummed JSON file, keep-local restore preview, pre-restore snapshot and a
+verified undo) and the read-only analysis panels from v3.8–v4.3 are all still
+here. Vehicle **writes** remain refused: no plugin path can clear faults, code or
+flash, and per-plugin author signatures are still unimplemented — a package's
+trust runs through the signed registry and its archive digest. See
 [feature status](docs/feature-status.md) and
 [the plugin guide](docs/PLUGINS.md) for the integration boundary.
 
@@ -179,7 +182,7 @@ They analyze recorded evidence; they do not predict a future fault with a
 validated probability or prove whether a vehicle has been tuned.
 
 Changelog: [`CHANGELOG.md`](CHANGELOG.md). Current source version:
-**v6.0.0** (2026-12-03). See [feature status](docs/feature-status.md) for
+**v6.1.0** (2026-12-04). See [feature status](docs/feature-status.md) for
 implemented modules, integration limits and hardware-validation work.
 
 ---
