@@ -1,0 +1,7 @@
+# Digest-verified fixtures.
+#
+# Contribution submissions record a sha256 for every capture, and the validator
+# re-hashes them from disk. Git's line-ending conversion (core.autocrlf) would
+# rewrite these files on checkout and break the recorded digest for Windows
+# contributors, so they are stored and checked out byte-for-byte.
+templates/contribution/** -text
