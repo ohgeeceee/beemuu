@@ -15,7 +15,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",
     "esbuild": "^0.28.2",
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.2.0"
   },
   "dependencies": {
     "@tauri-apps/plugin-process": "^2.4.0",
