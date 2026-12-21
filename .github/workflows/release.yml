@@ -110,6 +110,9 @@ jobs:
   publish-release:
     name: Publish release after assets are uploaded
     needs: build
+    permissions:
+      actions: write
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -135,3 +138,13 @@ jobs:
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
             echo "::warning title=Release notes::$NOTES is not in the tagged tree — published with the generic body."
           fi
+
+      - name: Update website for this release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh workflow run update-on-release.yml --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            --field tag="$RELEASE_TAG"

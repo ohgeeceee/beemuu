@@ -79,3 +79,19 @@ test("the app manifests, changelog and README agree with the site release", () =
   assert.ok(read("CHANGELOG.md").includes(`## [${SEMVER}]`), `CHANGELOG has a ${SEMVER} section`);
   assert.ok(read("README.md").includes(CURRENT_RELEASE), "README badge names the release");
 });
+
+test("publishing an app release explicitly dispatches the website update", () => {
+  const workflow = read(".github/workflows/release.yml").replace(/\r\n/g, "\n");
+  assert.ok(
+    workflow.indexOf("- name: Update website for this release") >
+      workflow.indexOf("- name: Publish completed release"),
+    "website update runs after the release is published",
+  );
+  assert.match(
+    workflow,
+    /publish-release:\n\s+name: Publish release after assets are uploaded\n\s+needs: build\n\s+permissions:\n\s+actions: write/,
+    "only the release-publishing job can dispatch another workflow",
+  );
+  assert.match(workflow, /gh workflow run update-on-release\.yml/);
+  assert.match(workflow, /--field tag="\$RELEASE_TAG"/, "website updater receives the published tag");
+});
