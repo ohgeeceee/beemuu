@@ -30,3 +30,12 @@ test("first scan guide: reports completed read-only scan progress", () => {
   assert.deepEqual(guide.steps.map((step) => step.complete), [true, true, true, true]);
   assert.match(guide.steps[3].detail, /2 faults read/i);
 });
+
+test("first scan guide: includes top probe hint when probeReport has hints", () => {
+  const guide = buildFirstScanGuide({
+    connectionKind: "kdcan",
+    connectionError: true,
+    probeReport: { ok: false, hints: ["Set it to 1 ms: open Device Manager -> Port Settings -> Advanced."] },
+  });
+  assert.match(guide.steps[1].detail, /Set it to 1 ms/i);
+});
