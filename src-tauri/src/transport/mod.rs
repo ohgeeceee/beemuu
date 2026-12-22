@@ -8,6 +8,7 @@ pub mod kdcan;
 pub mod enet;
 pub mod isotp;
 pub mod probe;
+pub mod reconnect;
 pub mod record;
 pub mod sim;
 
