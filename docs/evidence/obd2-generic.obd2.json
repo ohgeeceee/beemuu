@@ -1,0 +1,30 @@
+[
+  {
+    "protocol": "obd2",
+    "target": "0x7E0",
+    "request": "01 0C",
+    "decode": "obd2_rpm",
+    "response": [65, 12, 11, 184],
+    "expected": { "value": 750.0, "unit": "rpm" },
+    "result": "inconclusive",
+    "vehicle": { "chassis": "E90", "engine": "N52" },
+    "adapter": { "kind": "kdcan", "latency_timer_ms": 1 },
+    "source": "offline baseline fixture (not a real-car capture)",
+    "captured_at": "2026-12-22T00:00:00Z",
+    "notes": "Baseline fixture for SAE J1979 Mode 01 PID 0x0C (engine RPM): ((0x0B * 256) + 0xB8) / 4 = 750.0 rpm."
+  },
+  {
+    "protocol": "obd2",
+    "target": "0x7E0",
+    "request": "01 05",
+    "decode": "obd2_temp_c",
+    "response": [65, 5, 130],
+    "expected": { "value": 90, "unit": "°C" },
+    "result": "inconclusive",
+    "vehicle": { "chassis": "E90", "engine": "N52" },
+    "adapter": { "kind": "kdcan", "latency_timer_ms": 1 },
+    "source": "offline baseline fixture (not a real-car capture)",
+    "captured_at": "2026-12-22T00:00:00Z",
+    "notes": "Baseline fixture for SAE J1979 Mode 01 PID 0x05 (coolant temperature): 0x82 (130) - 40 = 90 °C."
+  }
+]

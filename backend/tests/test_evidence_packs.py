@@ -146,3 +146,66 @@ def test_pack_has_passing_record(validator, tmp_path):
     fail_only["result"] = "fail"
     pack.write_text(json.dumps([fail_only]), encoding="utf-8")
     assert not validator.pack_has_passing_record(pack, "b58", "hpfp_rail")
+
+
+def _good_kwp_record() -> dict:
+    return {
+        "protocol": "kwp2000",
+        "target": "0x12",
+        "request": "21 01",
+        "decode": "u16_be",
+        "response": [0x61, 0x01, 0x02, 0xEE],
+        "expected": {"value": 750, "unit": "rpm"},
+        "result": "pass",
+        "vehicle": {"chassis": "E46", "engine": "M54B30"},
+        "firmware": {"ecu": "MS43", "hw": "7545150"},
+        "adapter": {"kind": "kdcan", "latency_timer_ms": 1},
+        "source": "validator fixture",
+        "captured_at": "2026-12-22T00:00:00Z",
+    }
+
+
+def _good_obd2_record() -> dict:
+    return {
+        "protocol": "obd2",
+        "target": "0x7E0",
+        "request": "01 0C",
+        "decode": "obd2_rpm",
+        "response": [0x41, 0x0C, 0x0B, 0xB8],
+        "expected": {"value": 750.0, "unit": "rpm"},
+        "result": "pass",
+        "vehicle": {"chassis": "E90", "engine": "N52"},
+        "adapter": {"kind": "obd2"},
+        "source": "validator fixture",
+        "captured_at": "2026-12-22T00:00:00Z",
+    }
+
+
+def _kwp_obd2_errors(validator, records):
+    return validator.validate_kwp_obd2_records(records, "fixture.kwp.json")
+
+
+def test_good_kwp_and_obd2_records_pass(validator):
+    assert _kwp_obd2_errors(validator, [_good_kwp_record(), _good_obd2_record()]) == []
+
+
+def test_kwp_obd2_rejects_unknown_protocol(validator):
+    rec = _good_kwp_record()
+    rec["protocol"] = "uds"
+    errors = _kwp_obd2_errors(validator, [rec])
+    assert any("protocol" in e for e in errors)
+
+
+def test_kwp_obd2_requires_response_on_pass(validator):
+    rec = _good_kwp_record()
+    del rec["response"]
+    errors = _kwp_obd2_errors(validator, [rec])
+    assert any("result=pass requires" in e for e in errors)
+
+
+def test_kwp_obd2_rejects_missing_unit(validator):
+    rec = _good_obd2_record()
+    rec["expected"] = {"value": 750.0}
+    errors = _kwp_obd2_errors(validator, [rec])
+    assert any("unit" in e for e in errors)
+

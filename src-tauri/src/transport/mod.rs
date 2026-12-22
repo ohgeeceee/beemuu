@@ -10,6 +10,7 @@ pub mod isotp;
 pub mod probe;
 pub mod reconnect;
 pub mod record;
+pub mod replay;
 pub mod sim;
 
 use std::fmt;

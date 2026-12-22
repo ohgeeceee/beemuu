@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://beemuu.com/evidence/schema-kwp-obd2.json",
+  "title": "Beemuu KWP2000 & OBD2 Evidence Pack",
+  "description": "Standalone KWP2000 (E-series) and generic OBD2 (SAE J1979) diagnostic capture with expected decoder output. One file per target/protocol family: docs/evidence/<family>.kwp.json or docs/evidence/<family>.obd2.json.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["protocol", "target", "request", "decode", "expected", "result", "vehicle", "adapter", "source", "captured_at"],
+    "properties": {
+      "protocol": {
+        "type": "string",
+        "enum": ["kwp2000", "obd2"],
+        "description": "Diagnostic protocol used for the capture: kwp2000 (BMW E-series K-line/D-CAN) or obd2 (SAE J1979)."
+      },
+      "target": {
+        "type": "string",
+        "pattern": "^0x[0-9A-Fa-f]{2,4}$",
+        "description": "Target ECU or functional address as a hex string (e.g. 0x12 for KWP2000 DME, 0x7E0 or 0x7DF for OBD2)."
+      },
+      "request": {
+        "type": "string",
+        "minLength": 2,
+        "description": "Human-readable request bytes sent (e.g. \"21 01\" for KWP2000 or \"01 0C\" for OBD2)."
+      },
+      "decode": {
+        "type": "string",
+        "minLength": 2,
+        "description": "Decode function the record claims (e.g. u16_be, obd2_rpm, obd2_temp_c)."
+      },
+      "response": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "minItems": 2,
+        "description": "Full raw positive response bytes, including the positive response service byte (e.g. 0x61 for KWP2000 0x21, 0x41 for OBD2 Mode 01). Required when result is pass."
+      },
+      "nrc": {
+        "type": "string",
+        "pattern": "^0x[0-9A-Fa-f]{2}$",
+        "description": "Negative response code instead of a positive response (e.g. 0x11 serviceNotSupported, 0x12 subFunctionNotSupported). Allowed when result is fail."
+      },
+      "expected": {
+        "type": "object",
+        "required": ["value", "unit"],
+        "properties": {
+          "value": { "type": ["number", "boolean", "string"] },
+          "unit": { "type": "string", "minLength": 0 }
+        },
+        "description": "Decoded value the decoder MUST produce from this payload, and its unit."
+      },
+      "result": {
+        "type": "string",
+        "enum": ["pass", "fail", "inconclusive"],
+        "description": "pass = vehicle answered and decoded value matched the known-good reference. fail = vehicle refused the request (e.g. NRC) or the decode disagreed with the reference. inconclusive = captured or baseline fixture with no real-car reference at capture time."
+      },
+      "vehicle": {
+        "type": "object",
+        "required": ["chassis"],
+        "properties": {
+          "vin": { "type": "string", "minLength": 17, "maxLength": 17 },
+          "wmi": { "type": "string", "minLength": 3, "maxLength": 3 },
+          "serial_last6": { "type": "string", "minLength": 6, "maxLength": 6 },
+          "engine": { "type": "string" },
+          "chassis": { "type": "string", "minLength": 2 }
+        },
+        "description": "Vehicle identification. Chassis is required (e.g. E46, E90); VIN preferred, WMI+serial_last6 acceptable for privacy."
+      },
+      "firmware": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "ecu": { "type": "string" },
+          "hw": { "type": "string" },
+          "sw": { "type": "string" },
+          "integration_level": { "type": "string" }
+        },
+        "description": "Optional firmware identity of the answering ECU (e.g. ecu, hw, sw, integration_level)."
+      },
+      "adapter": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["enet", "kdcan"] },
+          "cable": { "type": "string" },
+          "latency_timer_ms": { "type": "integer", "minimum": 1 }
+        },
+        "description": "Capture path. kind is required; K+DCAN records should carry latency_timer_ms (the repo invariant is 1 ms)."
+      },
+      "source": {
+        "type": "string",
+        "minLength": 5,
+        "description": "Provenance: who captured, with what tool, cross-checked against what reference (e.g. ISTA, INPA, or offline baseline fixture)."
+      },
+      "captured_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "ISO 8601 timestamp of the capture."
+      },
+      "notes": {
+        "type": "string",
+        "description": "Capture conditions (engine warm/cold, idle/load) and anything a reviewer needs to reproduce."
+      }
+    }
+  }
+}
