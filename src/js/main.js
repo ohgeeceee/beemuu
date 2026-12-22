@@ -5135,3 +5135,30 @@ $("snapshot-load-file").addEventListener("change", async (e) => {
   };
   reader.readAsText(file);
 });
+
+if ($("service-bay-refresh") && window.BeemuuServiceBay) {
+  $("service-bay-refresh").addEventListener("click", () => {
+    const body = $("service-bay-body");
+    if (!body) return;
+    let cbsItems = [];
+    try {
+      const raw = localStorage.getItem("beeemuu.cbs.v1");
+      if (raw && window.CbsPredict && typeof window.CbsPredict.predictAll === "function") {
+        const parsed = JSON.parse(raw);
+        cbsItems = window.CbsPredict.predictAll(
+          parsed.values || {},
+          parsed.snapshots || [],
+          parsed.driving || "mixed"
+        ) || [];
+      }
+    } catch (_) {}
+    const dtcs = Array.isArray(window.beeemuuLastDtcs) ? window.beeemuuLastDtcs : [];
+    const recurringCallouts = Array.isArray(window.beeemuuLastCallouts) ? window.beeemuuLastCallouts : [];
+    const summary = window.BeemuuServiceBay.buildServiceBaySummary({
+      cbsItems,
+      dtcs,
+      recurringCallouts,
+    });
+    window.BeemuuServiceBay.renderServiceBaySummary(body, summary);
+  });
+}
