@@ -36,6 +36,8 @@ use std::path::Path;
 ///   same class as `get_opinions` / `list_service_functions`: no
 ///   transport, no blocking I/O. The walkthrough's branch traversal is
 ///   frontend state; this command only returns the plan graph.
+/// - `get_connection_state` — pure in-memory mutex read of the
+///   `ReconnectCoordinator` lifecycle state; no transport, no blocking I/O.
 const SYNC_ALLOWLIST: &[&str] = &[
     "add_to_profile",
     "anonymize_snapshot",
@@ -44,6 +46,7 @@ const SYNC_ALLOWLIST: &[&str] = &[
     "export_profile",
     "export_text",
     "generate_story",
+    "get_connection_state",
     "get_freeze_schema",
     "get_opinions",
     "get_test_plan",

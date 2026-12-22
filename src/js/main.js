@@ -10,6 +10,11 @@ let connected = false;
 window.beeemuuIsConnected = () => connected;
 let connectionBusy = false;
 let connectionError = false;
+let lastProbeReport = null;
+let reconnectPollTimer = null;
+let reconnectInFlight = false;
+let reconnectCancelledEpoch = 0;
+let wasReconnecting = false;
 let liveReadEpoch = 0;
 let liveReadBusy = false;
 let modules = [];
@@ -334,6 +339,7 @@ function renderFirstScanGuide() {
     selectedModuleName: selected && selected.name,
     faultMemoryRead,
     faultCount: lastDtcs.length,
+    probeReport: lastProbeReport,
   });
   body.innerHTML = "";
   const intro = document.createElement("p");
@@ -510,10 +516,200 @@ $("enet-discovered").addEventListener("change", () => {
   $("conn-addr").value = $("enet-discovered").value;
 });
 
+function renderProbeResult(report, errorMsg) {
+  const el = $("probe-result");
+  if (!el) return;
+  el.innerHTML = "";
+  if (!report && !errorMsg) {
+    el.className = "conn-banner hidden";
+    return;
+  }
+  const msg = document.createElement("span");
+  if (errorMsg) {
+    el.className = "conn-banner err";
+    msg.textContent = "Adapter check failed: " + errorMsg;
+  } else {
+    el.className = report.ok ? "conn-banner ok" : "conn-banner warn";
+    const parts = [
+      `${report.adapter || "Adapter"}: ${report.ok ? "Ready" : "Attention needed"}`,
+    ];
+    if (report.port) parts.push(`port ${report.port}`);
+    if (report.latency_timer_ms != null) parts.push(`latency ${report.latency_timer_ms} ms`);
+    if (Array.isArray(report.discovery_responses) && report.discovery_responses.length > 0) {
+      parts.push(`${report.discovery_responses.length} DoIP target(s)`);
+    }
+    if (Array.isArray(report.hints) && report.hints.length > 0) {
+      parts.push(report.hints[0]);
+    }
+    msg.textContent = parts.join(" — ");
+  }
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.className = "btn btn-small";
+  dismiss.textContent = "Dismiss";
+  dismiss.addEventListener("click", () => renderProbeResult(null));
+  el.appendChild(msg);
+  el.appendChild(dismiss);
+}
+
+async function runAdapterProbe() {
+  const config = connConfig();
+  const report = await invoke("probe_adapter_health", { config });
+  lastProbeReport = report;
+  renderProbeResult(report, null);
+  renderFirstScanGuide();
+  return report;
+}
+
+$("btn-check-adapter")?.addEventListener("click", async () => {
+  const btn = $("btn-check-adapter");
+  btn.disabled = true;
+  const origText = btn.textContent;
+  btn.textContent = "Checking…";
+  try {
+    await runAdapterProbe();
+  } catch (e) {
+    renderProbeResult(null, String(e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+});
+
+function parseConnectionLifecycle(lifecycle) {
+  if (lifecycle === "Disconnected") return { kind: "Disconnected", data: {} };
+  if (lifecycle === "Connecting") return { kind: "Connecting", data: {} };
+  if (lifecycle && typeof lifecycle === "object") {
+    if ("Connected" in lifecycle) return { kind: "Connected", data: lifecycle.Connected || {} };
+    if ("Reconnecting" in lifecycle) return { kind: "Reconnecting", data: lifecycle.Reconnecting || {} };
+    if ("Faulted" in lifecycle) return { kind: "Faulted", data: lifecycle.Faulted || {} };
+  }
+  return { kind: "Disconnected", data: {} };
+}
+
+function markLiveGaugesReconnecting() {
+  kdcanDataSource?.markStale?.();
+  if (!liveFreshness) return;
+  for (const id of gauges.keys()) {
+    liveFreshness.noteError(id);
+  }
+  refreshFreshnessCells();
+}
+
+function renderReconnectBanner(lifecycle) {
+  const el = $("reconnect-banner");
+  if (!el) return;
+  const { kind, data } = parseConnectionLifecycle(lifecycle);
+  if (kind === "Reconnecting") {
+    el.className = "conn-banner warn";
+    const attempt = data.attempt ?? "?";
+    const maxAttempts = data.max_attempts ?? "?";
+    const detail = data.last_error ? ` (${data.last_error})` : "";
+    const hint = data.hint ? ` — ${data.hint}` : "";
+    el.textContent = `Connection lost. Reconnecting (attempt ${attempt}/${maxAttempts})${detail}${hint}`;
+    return;
+  }
+  if (kind === "Faulted") {
+    el.className = "conn-banner err";
+    const reason = data.reason || "Reconnect failed";
+    const hint = data.hint ? ` — ${data.hint}` : "";
+    el.textContent = `Connection faulted: ${reason}${hint}`;
+    return;
+  }
+  el.className = "conn-banner warn hidden";
+  el.textContent = "";
+}
+
+function stopConnectionStatePolling() {
+  if (reconnectPollTimer !== null) {
+    clearInterval(reconnectPollTimer);
+    reconnectPollTimer = null;
+  }
+}
+
+function applyConnectionLifecycle(lifecycle, epoch) {
+  if (epoch !== reconnectCancelledEpoch) return;
+  const { kind, data } = parseConnectionLifecycle(lifecycle);
+  renderReconnectBanner(lifecycle);
+
+  if (kind === "Connected") {
+    const transitioned = !connected || wasReconnecting;
+    wasReconnecting = false;
+    if (!connected) {
+      connected = true;
+      $("btn-connect").textContent = "Disconnect";
+      $("btn-connect").classList.remove("btn-primary");
+      $("conn-kind").disabled = true;
+    }
+    if (transitioned) {
+      setStatus("Connected via " + (data.transport_name || "vehicle"));
+    }
+    return;
+  }
+
+  if (kind === "Reconnecting") {
+    wasReconnecting = true;
+    markLiveGaugesReconnecting();
+    setStatus(`Reconnecting (${data.attempt ?? "?"}/${data.max_attempts ?? "?"})…`, false);
+    if (!reconnectInFlight) {
+      reconnectInFlight = true;
+      invoke("attempt_reconnect")
+        .then((nextLifecycle) => applyConnectionLifecycle(nextLifecycle, epoch))
+        .catch(() => {})
+        .finally(() => {
+          if (epoch === reconnectCancelledEpoch) reconnectInFlight = false;
+        });
+    }
+    return;
+  }
+
+  if (kind === "Faulted") {
+    wasReconnecting = false;
+    stopConnectionStatePolling();
+    stopPolling();
+    liveFreshness?.stop();
+    refreshFreshnessCells();
+    kdcanDataSource?.markStale?.();
+    connected = false;
+    $("btn-connect").textContent = "Connect";
+    $("btn-connect").classList.add("btn-primary");
+    $("conn-kind").disabled = false;
+    setStatus("Connection faulted", false);
+    return;
+  }
+
+  if (kind === "Disconnected") {
+    wasReconnecting = false;
+    stopConnectionStatePolling();
+  }
+}
+
+async function pollConnectionState() {
+  const epoch = reconnectCancelledEpoch;
+  try {
+    const lifecycle = await invoke("get_connection_state");
+    applyConnectionLifecycle(lifecycle, epoch);
+  } catch (_e) {
+    // Ignore transient state poll errors.
+  }
+}
+
+function startConnectionStatePolling() {
+  stopConnectionStatePolling();
+  reconnectPollTimer = setInterval(() => {
+    pollConnectionState();
+  }, 1500);
+}
+
 $("btn-connect").addEventListener("click", async () => {
   if (connectionBusy) return;
   connectionBusy = true;
   connectionError = false;
+  reconnectCancelledEpoch++;
+  reconnectInFlight = false;
+  wasReconnecting = false;
+  stopConnectionStatePolling();
+  renderReconnectBanner("Disconnected");
   const connectButton = $("btn-connect");
   connectButton.disabled = true;
   $("conn-kind").disabled = true;
@@ -525,6 +721,8 @@ $("btn-connect").addEventListener("click", async () => {
   try {
     if (connected) {
       stopPolling();
+      liveFreshness?.stop();
+      refreshFreshnessCells();
       stopWatch();
       clearSecCountdown();
       unlockStates.clear();
@@ -584,6 +782,9 @@ $("btn-connect").addEventListener("click", async () => {
       }
       const info = await invoke("connect", { config });
       connected = true;
+      lastProbeReport = null;
+      renderProbeResult(null);
+      renderReconnectBanner("Disconnected");
       $("btn-connect").textContent = "Disconnect";
       const vin = info.vin ? `VIN ${info.vin}` : "VIN unavailable";
       $("vehicle-banner").innerHTML =
@@ -608,10 +809,16 @@ $("btn-connect").addEventListener("click", async () => {
       refreshFrmCodingCard();
       renderFirstScanGuide();
       renderBeginnerFaultSummary();
+      startConnectionStatePolling();
     } catch (e) {
       setStatus("Disconnected");
       log("Connect failed: " + e);
       connectionError = true;
+      try {
+        await runAdapterProbe();
+      } catch (_probeErr) {
+        // Best-effort auto-probe; guide still renders connectionError recovery.
+      }
       renderFirstScanGuide();
     }
   } finally {
@@ -1812,6 +2019,7 @@ async function pollOnce() {
     }
     stopPolling();
     setStatus("Live data stopped. Check the cable and ignition; disconnect and reconnect if needed.");
+    pollConnectionState();
     return;
   } finally {
     liveReadBusy = false;

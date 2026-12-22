@@ -7,6 +7,8 @@
 pub mod kdcan;
 pub mod enet;
 pub mod isotp;
+pub mod probe;
+pub mod reconnect;
 pub mod record;
 pub mod sim;
 
@@ -41,6 +43,13 @@ impl std::error::Error for TransportError {}
 
 pub type Result<T> = std::result::Result<T, TransportError>;
 
+/// Raw CAN frame DTO exposed to the frontend live CAN decoder (`src/js/live_can_source.js`).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct CanFrameDto {
+    pub id: u32,
+    pub data: Vec<u8>,
+}
+
 /// A connected diagnostic interface.
 ///
 /// `request` sends one service payload to `target` (ECU address) and returns
@@ -49,6 +58,9 @@ pub trait Transport: Send {
     fn name(&self) -> &'static str;
     fn request(&mut self, target: u8, payload: &[u8]) -> Result<Vec<u8>>;
     fn disconnect(&mut self) {}
+    fn latest_can_frames(&self) -> Vec<CanFrameDto> {
+        Vec::new()
+    }
 }
 
 /// Which physical interface to open.
@@ -84,6 +96,11 @@ impl Transport for Option<Box<dyn Transport>> {
         if let Some(t) = self.as_mut() {
             t.disconnect();
         }
+    }
+    fn latest_can_frames(&self) -> Vec<CanFrameDto> {
+        self.as_ref()
+            .map(|t| t.latest_can_frames())
+            .unwrap_or_default()
     }
 }
 

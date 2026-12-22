@@ -25,11 +25,23 @@ function buildFirstScanGuide(state) {
       ? `Selected ${selectedModule}. Read its fault memory; this is read-only.`
       : "Select a control unit after the vehicle test, then read its fault memory. This is read-only.";
 
+  const topProbeHint =
+    input.probeReport &&
+    Array.isArray(input.probeReport.hints) &&
+    input.probeReport.hints[0]
+      ? String(input.probeReport.hints[0]).trim()
+      : "";
+  const connectDetail = input.connectionError
+    ? "Connection failed. " + recovery + (topProbeHint ? " " + topProbeHint : "")
+    : input.connected
+      ? "Connected. You can now identify the vehicle and its control units."
+      : "Connect before starting a vehicle test." + (topProbeHint ? " " + topProbeHint : "");
+
   return {
     intro: "This guide only reads information. It does not clear faults, code modules, or program the vehicle.",
     steps: [
       { title: "Choose an adapter", detail: adapterDetail, complete: true },
-      { title: "Connect", detail: input.connectionError ? "Connection failed. " + recovery : input.connected ? "Connected. You can now identify the vehicle and its control units." : "Connect before starting a vehicle test.", complete: !!input.connected },
+      { title: "Connect", detail: connectDetail, complete: !!input.connected },
       { title: "Run a vehicle test", detail: moduleCount > 0 ? `${moduleCount} control unit${moduleCount === 1 ? "" : "s"} found.` : "The vehicle test identifies control units; it does not change them.", complete: moduleCount > 0 },
       { title: "Read fault memory", detail: faultDetail, complete: !!input.faultMemoryRead },
     ],
