@@ -3,7 +3,7 @@
 //! conversation inspectable and exportable, which is the raw material both
 //! for good bug reports and for reverse-engineering new parameter mappings.
 
-use super::{Result, Transport};
+use super::{CanFrameDto, Result, Transport};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -107,5 +107,9 @@ impl Transport for RecordingTransport {
 
     fn disconnect(&mut self) {
         self.inner.disconnect();
+    }
+
+    fn latest_can_frames(&self) -> Vec<CanFrameDto> {
+        self.inner.latest_can_frames()
     }
 }

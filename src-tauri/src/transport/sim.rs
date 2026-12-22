@@ -19,7 +19,7 @@
 //! timer. This lets the Tester Present keep-alive worker be exercised
 //! without a car.
 
-use super::{Result, Transport, TransportError};
+use super::{CanFrameDto, Result, Transport, TransportError};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
@@ -532,6 +532,17 @@ impl Transport for SimTransport {
             [] => Err(TransportError::BadFrame("empty payload".into())),
         }
     }
+
+    fn latest_can_frames(&self) -> Vec<CanFrameDto> {
+        let t_ms = self.started.elapsed().as_millis() as u64;
+        broadcast_frames_at(t_ms, 0.0)
+            .into_iter()
+            .map(|f| CanFrameDto {
+                id: u32::from(f.id),
+                data: f.data.to_vec(),
+            })
+            .collect()
+    }
 }
 
 /// Multi-frame personality (issue #88): the same simulated vehicle behind a
@@ -836,5 +847,19 @@ mod tests {
             vec![0x0AA, 0x0CE, 0x1D0, 0x130, 0x545, 0x316]
         );
         handle.stop().unwrap();
+    }
+
+    #[test]
+    fn test_sim_latest_can_frames_returns_valid_frames() {
+        let sim = SimTransport::new();
+        let frames = sim.latest_can_frames();
+        assert!(!frames.is_empty(), "SimTransport should return CAN frames");
+        assert!(
+            frames.iter().all(|f| f.data.len() == 8),
+            "every CAN frame must have 8-byte payload"
+        );
+        let ids: Vec<u32> = frames.iter().map(|f| f.id).collect();
+        assert!(ids.contains(&0x0AA), "missing 0x0AA RPM/throttle frame");
+        assert!(ids.contains(&0x1D0), "missing 0x1D0 coolant/ambient temp frame");
     }
 }
