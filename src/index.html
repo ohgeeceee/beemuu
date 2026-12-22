@@ -46,6 +46,7 @@
         <button id="btn-enet-discover" class="btn btn-small" type="button" title="DoIP broadcast discovery (UDP 13400)" data-i18n="discover">Discover</button>
         <select id="enet-discovered" class="hidden" title="Discovered vehicles — pick one to fill the address"></select>
       </span>
+      <button id="btn-check-adapter" class="btn btn-small" type="button" title="Check adapter health without opening a diagnostic session">Check Adapter</button>
       <button id="btn-connect" class="btn btn-primary" data-i18n="connect">Connect</button>
       <select id="app-mode" class="app-mode" aria-label="App mode" title="Show more or fewer features">
         <option value="basic" data-i18n="mode_basic">Basic</option>
@@ -56,6 +57,8 @@
       <button id="btn-about" class="btn" title="About &amp; license">ⓘ</button>
     </div>
   </header>
+  <div id="probe-result" class="conn-banner hidden" role="status" aria-live="polite"></div>
+  <div id="reconnect-banner" class="conn-banner warn hidden" role="status" aria-live="polite"></div>
 
   <!-- Cockpit command bar (v6.0.0) -->
   <div class="shell-commandbar" role="toolbar" aria-label="Shell controls">

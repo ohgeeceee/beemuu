@@ -113,6 +113,15 @@ body {
 .conn-opts { display: inline-flex; align-items: center; gap: 6px; }
 .conn-opts.hidden { display: none; }
 .chk { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.conn-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 18px; font-size: 12.5px;
+  background: var(--surface-sub); color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.conn-banner.ok { background: var(--ok-bg); border-left: 4px solid var(--ok); }
+.conn-banner.warn { background: var(--surface-sub); border-left: 4px solid var(--warn); }
+.conn-banner.err { background: var(--err-bg); border-left: 4px solid var(--err); }
 
 /* ---------- buttons ---------- */
 .btn {
