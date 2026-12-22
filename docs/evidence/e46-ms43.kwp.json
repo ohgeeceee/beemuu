@@ -1,0 +1,32 @@
+[
+  {
+    "protocol": "kwp2000",
+    "target": "0x12",
+    "request": "21 01",
+    "decode": "u16_be",
+    "response": [97, 1, 2, 238],
+    "expected": { "value": 750, "unit": "rpm" },
+    "result": "inconclusive",
+    "vehicle": { "chassis": "E46", "engine": "M54B30" },
+    "firmware": { "ecu": "MS43", "hw": "7545150" },
+    "adapter": { "kind": "kdcan", "latency_timer_ms": 1 },
+    "source": "offline baseline fixture (not a real-car capture)",
+    "captured_at": "2026-12-22T00:00:00Z",
+    "notes": "Baseline fixture for E46 MS43 KWP2000 readDataByLocalIdentifier (0x21 0x01); 0x02EE = 750 rpm. Replace with real-car K+DCAN capture."
+  },
+  {
+    "protocol": "kwp2000",
+    "target": "0x12",
+    "request": "21 FF",
+    "decode": "u16_be",
+    "nrc": "0x12",
+    "expected": { "value": 0, "unit": "" },
+    "result": "fail",
+    "vehicle": { "chassis": "E46", "engine": "M54B30" },
+    "firmware": { "ecu": "MS43", "hw": "7545150" },
+    "adapter": { "kind": "kdcan", "latency_timer_ms": 1 },
+    "source": "offline baseline fixture (not a real-car capture)",
+    "captured_at": "2026-12-22T00:00:00Z",
+    "notes": "Baseline negative-response fixture for unsupported KWP2000 local identifier (NRC 0x12 subFunctionNotSupported)."
+  }
+]
