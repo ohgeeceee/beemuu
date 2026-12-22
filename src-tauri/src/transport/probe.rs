@@ -94,25 +94,26 @@ fn read_latency_timer_ms(port: &str) -> Option<u8> {
     }
 }
 
-/// Detect whether the host has an active non-loopback link-local or private
-/// IPv4 interface suitable for ENET communication, returning its IP string.
+/// Returns true only when `ip` is a non-loopback IPv4 link-local (APIPA)
+/// address, preventing default-routed Wi-Fi/LAN private IPs from being
+/// mistaken for a vehicle-side ENET link.
+fn is_enet_link_ip(ip: IpAddr) -> bool {
+    matches!(ip, IpAddr::V4(v4) if !v4.is_loopback() && v4.is_link_local())
+}
+
+/// Detect whether the host has an active non-loopback link-local IPv4
+/// interface suitable for ENET communication, returning its IP string.
 fn detect_enet_interface() -> Option<String> {
-    // Query the OS routing table via a connectionless UDP `connect` (sends no packets).
-    // Check link-local (169.254.0.0/16) first, then private RFC1918 fallback.
-    let probes = [
-        Ipv4Addr::new(169, 254, 0, 1),
-        Ipv4Addr::new(192, 168, 0, 1),
-        Ipv4Addr::new(10, 0, 0, 1),
-    ];
-    for target in probes {
-        if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
-            if sock.connect((target, enet::HSFZ_PORT)).is_ok() {
-                if let Ok(local) = sock.local_addr() {
-                    if let IpAddr::V4(v4) = local.ip() {
-                        if !v4.is_loopback() && (v4.is_link_local() || v4.is_private()) {
-                            return Some(v4.to_string());
-                        }
-                    }
+    // Query the OS routing table via a connectionless UDP `connect` (sends no
+    // packets) toward the link-local range. If no link-local interface is up,
+    // the OS selects the default-route private IP and `is_enet_link_ip`
+    // rejects it.
+    let link_local_probe = Ipv4Addr::from(0xA9FE_0001u32);
+    if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
+        if sock.connect((link_local_probe, enet::HSFZ_PORT)).is_ok() {
+            if let Ok(local) = sock.local_addr() {
+                if is_enet_link_ip(local.ip()) {
+                    return Some(local.ip().to_string());
                 }
             }
         }
@@ -284,5 +285,13 @@ mod tests {
         let report = probe_adapter(&TransportConfig::Sim {});
         assert!(report.ok);
         assert!(report.hints.is_empty());
+    }
+
+    #[test]
+    fn test_enet_link_ip_rejects_private_accepts_link_local() {
+        assert!(!is_enet_link_ip(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 50))));
+        assert!(!is_enet_link_ip(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 5))));
+        assert!(!is_enet_link_ip(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+        assert!(is_enet_link_ip(IpAddr::V4(Ipv4Addr::from(0xA9FE_0A05u32))));
     }
 }
