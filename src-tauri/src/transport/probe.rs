@@ -102,15 +102,13 @@ fn is_enet_link_ip(ip: IpAddr) -> bool {
 }
 
 /// Detect whether the host has an active non-loopback link-local IPv4
-/// interface suitable for ENET communication, returning its IP string.
+/// interface (or on Linux, a wired Ethernet/USB NIC with carrier up) suitable
+/// for ENET communication, returning the local IP or interface name.
 fn detect_enet_interface() -> Option<String> {
-    // Query the OS routing table via a connectionless UDP `connect` (sends no
-    // packets) toward the link-local range. If no link-local interface is up,
-    // the OS selects the default-route private IP and `is_enet_link_ip`
-    // rejects it.
-    let link_local_probe = Ipv4Addr::from(0xA9FE_0001u32);
     if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
-        if sock.connect((link_local_probe, enet::HSFZ_PORT)).is_ok() {
+        if sock.set_broadcast(true).is_ok()
+            && sock.connect((Ipv4Addr::BROADCAST, enet::DOIP_PORT)).is_ok()
+        {
             if let Ok(local) = sock.local_addr() {
                 if is_enet_link_ip(local.ip()) {
                     return Some(local.ip().to_string());
@@ -118,6 +116,27 @@ fn detect_enet_interface() -> Option<String> {
             }
         }
     }
+
+    #[cfg(target_os = "linux")]
+    if let Ok(entries) = std::fs::read_dir("/sys/class/net") {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(iface) = name.to_str() else { continue };
+            let is_wired = iface.starts_with("en")
+                || iface.starts_with("eth")
+                || iface.starts_with("usb");
+            if !is_wired {
+                continue;
+            }
+            let carrier_path = entry.path().join("carrier");
+            if let Ok(carrier) = std::fs::read_to_string(carrier_path) {
+                if carrier.trim() == "1" {
+                    return Some(iface.to_string());
+                }
+            }
+        }
+    }
+
     None
 }
 
