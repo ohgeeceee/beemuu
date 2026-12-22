@@ -1177,6 +1177,8 @@ button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible,
 .pid-remove:focus-visible,
 .btn:focus-visible {
   outline: 2px solid var(--blue-accent);
@@ -1187,6 +1189,9 @@ body[data-theme="dark"] button:focus-visible,
 body[data-theme="dark"] .tab:focus-visible,
 body[data-theme="dark"] select:focus-visible,
 body[data-theme="dark"] input:focus-visible,
+body[data-theme="dark"] textarea:focus-visible,
+body[data-theme="dark"] a:focus-visible,
+body[data-theme="dark"] [tabindex]:focus-visible,
 body[data-theme="dark"] .btn:focus-visible {
   outline-color: #6fb3f0;
 }
@@ -1833,4 +1838,17 @@ kbd {
   .shell-search { max-width: none; }
   .shell-tool { display: none; }
   #shell-palette-open { display: inline-flex; }
+}
+
+/* v6.2.0 Phase 3 — Read-only Service-Bay interpretation & narrow-screen QA */
+.service-bay-body { padding: 12px; font-size: 13px; line-height: 1.45; }
+.service-bay-list { margin: 6px 0 0 18px; padding: 0; display: grid; gap: 4px; }
+
+@media (max-width: 768px) {
+  .content { padding: 10px; min-width: 0; }
+  .panel { min-width: 0; overflow-x: auto; }
+  .panel-head { flex-wrap: wrap; gap: 6px; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .v3-panels, .cbs-inputs { grid-template-columns: minmax(0, 1fr); }
+  .cbs-input-row input { max-width: 100%; }
 }

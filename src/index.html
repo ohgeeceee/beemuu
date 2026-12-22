@@ -317,7 +317,7 @@
               <option value="4">4×</option>
               <option value="10">10×</option>
             </select>
-            <input type="range" id="log-scrubber" class="hidden" min="0" max="100" value="0" step="0.1" />
+            <input type="range" id="log-scrubber-legacy" class="hidden" min="0" max="100" value="0" step="0.1" aria-hidden="true" />
           </span>
         </div>
         <div id="log-restore-banner" class="log-restore-banner hidden">
@@ -469,6 +469,15 @@
             <div id="cbs-results" class="cbs-results"></div>
           </div>
         </div>
+        <section id="service-bay-summary" class="panel" aria-labelledby="service-bay-heading" style="margin-top:12px">
+          <div class="panel-head">
+            <span id="service-bay-heading">Service-bay interpretation (read-only)</span>
+            <button id="service-bay-refresh" class="btn btn-small" type="button">Refresh summary</button>
+          </div>
+          <div id="service-bay-body" class="service-bay-body" aria-live="polite">
+            <p class="muted">Correlates CBS maintenance predictions, recurring DTC history, and freeze-frame context without writing to any ECU.</p>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -1154,6 +1163,7 @@
   <script src="js/wiring_detect.js"></script>
   <script src="js/cbs_predict.js"></script>
   <script src="js/cbs_ui.js"></script>
+  <script src="js/service_bay_view.js"></script>
   <!-- v3.0.0 engines. Order matters only in that v3_signal_index.js needs
        signal_library.js, and v3_ui.js needs every engine it mounts. A missing
        engine degrades that one panel to "absent", never to a broken window. -->
