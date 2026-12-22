@@ -4,8 +4,10 @@ use crate::analysis::{ByteWatcher, WatchSnapshot};
 use crate::data::{ecus, freeze, live, service_functions, vin};
 use crate::keepalive;
 use crate::protocol::{self, Dtc, EcuInfo, FreezeItem};
+use crate::transport::probe::{probe_adapter, ProbeReport};
+use crate::transport::reconnect::{ConnectionLifecycle, ReconnectCoordinator};
 use crate::transport::record::{RecordingTransport, SharedLog, TrafficEntry};
-use crate::transport::{self, Transport, TransportConfig};
+use crate::transport::{self, CanFrameDto, Transport, TransportConfig, TransportError};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -29,6 +31,10 @@ pub struct AppState {
     pub unlocked: Mutex<HashSet<u8>>,
     /// Running Tester Present worker while a non-default session is active.
     keepalive: Mutex<Option<keepalive::KeepAlive>>,
+    reconnect: Mutex<ReconnectCoordinator>,
+    last_config: Mutex<Option<TransportConfig>>,
+    last_vin: Mutex<Option<String>>,
+    consecutive_timeouts: Mutex<u8>,
 }
 
 /// Lock a shared-state mutex, mapping a poisoned lock into a command error
@@ -52,6 +58,36 @@ pub fn list_ports() -> Vec<String> {
 }
 
 #[tauri::command]
+pub async fn probe_adapter_health(config: TransportConfig) -> Result<ProbeReport, String> {
+    tauri::async_runtime::spawn_blocking(move || probe_adapter(&config))
+        .await
+        .map_err(|e| format!("probe task failed: {e}"))
+}
+
+#[tauri::command]
+pub async fn get_latest_can_frames(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<CanFrameDto>, String> {
+    get_latest_can_frames_impl(&state)
+}
+
+fn get_latest_can_frames_impl(state: &AppState) -> Result<Vec<CanFrameDto>, String> {
+    let guard = lock_state(&state.transport)?;
+    Ok(guard.as_ref().map(|t| t.latest_can_frames()).unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn get_connection_state(
+    state: tauri::State<'_, AppState>,
+) -> Result<ConnectionLifecycle, String> {
+    get_connection_state_impl(&state)
+}
+
+fn get_connection_state_impl(state: &AppState) -> Result<ConnectionLifecycle, String> {
+    Ok(lock_state(&state.reconnect)?.state().clone())
+}
+
+#[tauri::command]
 pub async fn connect(
     state: tauri::State<'_, AppState>,
     config: TransportConfig,
@@ -70,30 +106,184 @@ pub async fn connect(
     let vin = protocol::read_vin(t.as_mut()).ok();
     let suggested_profile = vin.as_deref().and_then(vin::suggested_profile).map(|s| s.to_string());
     *lock_state(&state.transport)? = Some(t);
+    *lock_state(&state.last_config)? = Some(config);
+    *lock_state(&state.last_vin)? = vin.clone();
+    *lock_state(&state.consecutive_timeouts)? = 0;
+    lock_state(&state.reconnect)?.on_reconnect_success(
+        name.clone(),
+        None,
+        vin.as_deref(),
+    );
     Ok(ConnectionInfo { transport_name: name, vin, suggested_profile })
 }
 
 #[tauri::command]
 pub async fn disconnect(state: tauri::State<'_, AppState>) -> Result<(), String> {
-    stop_keepalive(&state)?;
+    disconnect_impl(&state)
+}
+
+fn disconnect_impl(state: &AppState) -> Result<(), String> {
+    lock_state(&state.reconnect)?.cancel();
+    stop_keepalive(state)?;
     if let Some(mut t) = lock_state(&state.transport)?.take() {
         t.disconnect();
     }
     lock_state(&state.unlocked)?.clear();
+    *lock_state(&state.last_config)? = None;
+    *lock_state(&state.last_vin)? = None;
+    *lock_state(&state.consecutive_timeouts)? = 0;
     Ok(())
 }
 
+#[tauri::command]
+pub async fn attempt_reconnect(
+    state: tauri::State<'_, AppState>,
+) -> Result<ConnectionLifecycle, String> {
+    attempt_reconnect_impl(&state).await
+}
+
+async fn attempt_reconnect_impl(state: &AppState) -> Result<ConnectionLifecycle, String> {
+    let backoff_ms = {
+        let coord = lock_state(&state.reconnect)?;
+        match coord.state() {
+            ConnectionLifecycle::Reconnecting { .. } => coord.next_backoff_ms(),
+            other => return Ok(other.clone()),
+        }
+    };
+
+    stop_keepalive(state)?;
+    lock_state(&state.unlocked)?.clear();
+
+    if let Some(ms) = backoff_ms {
+        if ms > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+        }
+    }
+
+    // Re-check lifecycle after backoff sleep in case disconnect() ran while waiting.
+    {
+        let coord = lock_state(&state.reconnect)?;
+        if !matches!(coord.state(), ConnectionLifecycle::Reconnecting { .. }) {
+            return Ok(coord.state().clone());
+        }
+    }
+
+    let config = match lock_state(&state.last_config)?.clone() {
+        Some(cfg) => cfg,
+        None => return Ok(lock_state(&state.reconnect)?.cancel()),
+    };
+    let pre_vin = lock_state(&state.last_vin)?.clone();
+    let has_pre_vin = pre_vin.is_some();
+    let traffic = Arc::clone(&state.traffic);
+
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let inner = transport::open(&config).map_err(|e| e.to_string())?;
+        let mut t: Box<dyn Transport> = Box::new(RecordingTransport::new(inner, traffic));
+        let name = t.name().to_string();
+        let new_vin = if has_pre_vin {
+            protocol::read_vin(t.as_mut()).ok()
+        } else {
+            None
+        };
+        Ok::<_, String>((t, name, new_vin))
+    })
+    .await
+    .map_err(|e| format!("reconnect task failed: {e}"))?;
+
+    match outcome {
+        Ok((mut t, name, new_vin)) => {
+            let mut coord = lock_state(&state.reconnect)?;
+            if !matches!(coord.state(), ConnectionLifecycle::Reconnecting { .. }) {
+                t.disconnect();
+                return Ok(coord.state().clone());
+            }
+            let next_state = coord.on_reconnect_success(
+                name,
+                pre_vin.as_deref(),
+                new_vin.as_deref(),
+            );
+            if matches!(next_state, ConnectionLifecycle::Connected { .. }) {
+                *lock_state(&state.transport)? = Some(t);
+                *lock_state(&state.consecutive_timeouts)? = 0;
+            } else {
+                t.disconnect();
+                *lock_state(&state.transport)? = None;
+            }
+            Ok(next_state)
+        }
+        Err(err) => {
+            let mut coord = lock_state(&state.reconnect)?;
+            if !matches!(coord.state(), ConnectionLifecycle::Reconnecting { .. }) {
+                return Ok(coord.state().clone());
+            }
+            Ok(coord.begin_reconnect(&err, None))
+        }
+    }
+}
+
+fn classify_transport_error(err: &str) -> Option<TransportError> {
+    if let Some(rest) = err.strip_prefix("I/O error: ") {
+        Some(TransportError::Io(rest.to_string()))
+    } else if err.contains("I/O error: ") {
+        Some(TransportError::Io(err.to_string()))
+    } else if err.contains("Timeout waiting for ECU response") {
+        Some(TransportError::Timeout)
+    } else if let Some(rest) = err.strip_prefix("Gateway rejected the request: ") {
+        Some(TransportError::Rejected(rest.to_string()))
+    } else if let Some(rest) = err.strip_prefix("Malformed frame: ") {
+        Some(TransportError::BadFrame(rest.to_string()))
+    } else if err == "Not connected" {
+        Some(TransportError::NotConnected)
+    } else {
+        None
+    }
+}
+
 fn with_transport<T>(
-    state: &tauri::State<'_, AppState>,
+    state: &AppState,
     f: impl FnOnce(&mut dyn Transport) -> Result<T, String>,
 ) -> Result<T, String> {
-    let mut guard = lock_state(&state.transport)?;
-    let t = guard.as_mut().ok_or("Not connected")?;
-    f(t.as_mut())
+    let res = {
+        let mut guard = lock_state(&state.transport)?;
+        let t = guard.as_mut().ok_or("Not connected")?;
+        f(t.as_mut())
+    };
+    match &res {
+        Ok(_) => {
+            *lock_state(&state.consecutive_timeouts)? = 0;
+        }
+        Err(err_msg) => {
+            if let Some(te) = classify_transport_error(err_msg) {
+                let timeouts = {
+                    let mut count = lock_state(&state.consecutive_timeouts)?;
+                    if matches!(te, TransportError::Timeout) {
+                        *count = count.saturating_add(1);
+                    } else {
+                        *count = 0;
+                    }
+                    *count
+                };
+                let should_reconnect = {
+                    let coord = lock_state(&state.reconnect)?;
+                    matches!(coord.state(), ConnectionLifecycle::Connected { .. })
+                        && coord.should_trigger(&te, timeouts)
+                };
+                if should_reconnect {
+                    stop_keepalive(state)?;
+                    lock_state(&state.unlocked)?.clear();
+                    if let Some(mut t) = lock_state(&state.transport)?.take() {
+                        t.disconnect();
+                    }
+                    lock_state(&state.reconnect)?.begin_reconnect(err_msg, None);
+                }
+            }
+        }
+    }
+    res
 }
 
 /// Stop the Tester Present keep-alive worker, if running.
-fn stop_keepalive(state: &tauri::State<'_, AppState>) -> Result<(), String> {
+fn stop_keepalive(state: &AppState) -> Result<(), String> {
     if let Some(ka) = lock_state(&state.keepalive)?.take() {
         ka.stop();
     }
@@ -103,7 +293,7 @@ fn stop_keepalive(state: &tauri::State<'_, AppState>) -> Result<(), String> {
 /// (Re)start the Tester Present keep-alive worker against `target`. Called
 /// when an ECU enters a non-default diagnostic session so the ECU's
 /// S3server timer never expires while the app is idle (issue #87).
-fn start_keepalive(state: &tauri::State<'_, AppState>, target: u8) -> Result<(), String> {
+fn start_keepalive(state: &AppState, target: u8) -> Result<(), String> {
     stop_keepalive(state)?;
     let ka = keepalive::spawn(Arc::clone(&state.transport), target, keepalive::INTERVAL);
     *lock_state(&state.keepalive)? = Some(ka);
@@ -1808,5 +1998,65 @@ mod dtc_history_tests {
         // "outside the window" via `within_dedup_window` returning false.
         assert_eq!(days_from_civil(2026, 0, 1), None);
         assert_eq!(days_from_civil(2026, 13, 1), None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_can_frames_when_disconnected_returns_empty() {
+        let state = AppState::default();
+        let frames = get_latest_can_frames_impl(&state).unwrap();
+        assert!(frames.is_empty());
+    }
+
+    #[test]
+    fn test_reconnect_clears_unlocked_and_stops_on_disconnect() {
+        let state = AppState::default();
+        lock_state(&state.unlocked).unwrap().insert(0x12);
+        *lock_state(&state.last_config).unwrap() = Some(TransportConfig::Sim {});
+        *lock_state(&state.last_vin).unwrap() = Some("WBAPH5C55BA123456".to_string());
+        {
+            let mut coord = lock_state(&state.reconnect).unwrap();
+            let lifecycle = coord.begin_reconnect("I/O error: dropped", None);
+            assert!(matches!(lifecycle, ConnectionLifecycle::Reconnecting { .. }));
+        }
+
+        // Calling disconnect cancels reconnect, clears unlocked, and clears last_config/last_vin.
+        disconnect_impl(&state).unwrap();
+        assert!(lock_state(&state.unlocked).unwrap().is_empty());
+        assert!(lock_state(&state.last_config).unwrap().is_none());
+        assert!(lock_state(&state.last_vin).unwrap().is_none());
+        assert_eq!(
+            get_connection_state_impl(&state).unwrap(),
+            ConnectionLifecycle::Disconnected
+        );
+
+        // Subsequent attempt_reconnect is a no-op and stays Disconnected.
+        let lifecycle = tauri::async_runtime::block_on(attempt_reconnect_impl(&state)).unwrap();
+        assert_eq!(lifecycle, ConnectionLifecycle::Disconnected);
+        assert!(lock_state(&state.transport).unwrap().is_none());
+    }
+
+    #[test]
+    fn test_attempt_reconnect_vin_mismatch_transitions_to_faulted() {
+        let state = AppState::default();
+        lock_state(&state.unlocked).unwrap().insert(0x12);
+        *lock_state(&state.last_config).unwrap() = Some(TransportConfig::Sim {});
+        *lock_state(&state.last_vin).unwrap() = Some("WRONGVIN123456789".to_string());
+        {
+            let mut coord = lock_state(&state.reconnect).unwrap();
+            coord.begin_reconnect("I/O error: dropped", None);
+        }
+
+        let lifecycle = tauri::async_runtime::block_on(attempt_reconnect_impl(&state)).unwrap();
+        assert!(
+            matches!(lifecycle, ConnectionLifecycle::Faulted { .. }),
+            "expected Faulted on VIN mismatch, got {lifecycle:?}"
+        );
+        assert!(lock_state(&state.unlocked).unwrap().is_empty());
+        assert!(lock_state(&state.transport).unwrap().is_none());
     }
 }

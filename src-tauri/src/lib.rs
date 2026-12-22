@@ -128,6 +128,10 @@ pub fn run() {
             commands::record_dtc_read,
             commands::query_dtc_history,
             commands::clear_dtc_history,
+            commands::probe_adapter_health,
+            commands::get_latest_can_frames,
+            commands::get_connection_state,
+            commands::attempt_reconnect,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
