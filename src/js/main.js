@@ -14,6 +14,7 @@ let lastProbeReport = null;
 let reconnectPollTimer = null;
 let reconnectInFlight = false;
 let reconnectCancelledEpoch = 0;
+let wasReconnecting = false;
 let liveReadEpoch = 0;
 let liveReadBusy = false;
 let modules = [];
@@ -534,7 +535,9 @@ function renderProbeResult(report, errorMsg) {
     ];
     if (report.port) parts.push(`port ${report.port}`);
     if (report.latency_timer_ms != null) parts.push(`latency ${report.latency_timer_ms} ms`);
-    if (report.discovery_responses > 0) parts.push(`${report.discovery_responses} DoIP target(s)`);
+    if (Array.isArray(report.discovery_responses) && report.discovery_responses.length > 0) {
+      parts.push(`${report.discovery_responses.length} DoIP target(s)`);
+    }
     if (Array.isArray(report.hints) && report.hints.length > 0) {
       parts.push(report.hints[0]);
     }
@@ -630,17 +633,22 @@ function applyConnectionLifecycle(lifecycle, epoch) {
   renderReconnectBanner(lifecycle);
 
   if (kind === "Connected") {
+    const transitioned = !connected || wasReconnecting;
+    wasReconnecting = false;
     if (!connected) {
       connected = true;
       $("btn-connect").textContent = "Disconnect";
       $("btn-connect").classList.remove("btn-primary");
       $("conn-kind").disabled = true;
     }
-    setStatus("Connected via " + (data.transport_name || "vehicle"));
+    if (transitioned) {
+      setStatus("Connected via " + (data.transport_name || "vehicle"));
+    }
     return;
   }
 
   if (kind === "Reconnecting") {
+    wasReconnecting = true;
     markLiveGaugesReconnecting();
     setStatus(`Reconnecting (${data.attempt ?? "?"}/${data.max_attempts ?? "?"})…`, false);
     if (!reconnectInFlight) {
@@ -656,6 +664,7 @@ function applyConnectionLifecycle(lifecycle, epoch) {
   }
 
   if (kind === "Faulted") {
+    wasReconnecting = false;
     stopConnectionStatePolling();
     stopPolling();
     liveFreshness?.stop();
@@ -670,6 +679,7 @@ function applyConnectionLifecycle(lifecycle, epoch) {
   }
 
   if (kind === "Disconnected") {
+    wasReconnecting = false;
     stopConnectionStatePolling();
   }
 }
@@ -696,6 +706,7 @@ $("btn-connect").addEventListener("click", async () => {
   connectionBusy = true;
   connectionError = false;
   reconnectCancelledEpoch++;
+  wasReconnecting = false;
   stopConnectionStatePolling();
   renderReconnectBanner("Disconnected");
   const connectButton = $("btn-connect");
