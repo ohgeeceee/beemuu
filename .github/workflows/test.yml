@@ -139,3 +139,27 @@ jobs:
 
       - name: node --test
         run: node --test "src/js/**/*.test.js" "src/js/**/*.test.cjs" "frontend/**/*.test.js"
+
+  # ─── RC Quality-Gate: offline evidence, replay, freshness & TOML lint ───
+  rc-replay-gate:
+    name: RC replay & evidence quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Validate offline evidence packs
+        run: python3 scripts/validate_evidence_packs.py
+
+      - name: JS replay, CAN source, freshness & log import tests
+        run: node --test src/js/replay_bundle.test.js src/js/live_can_source.test.js src/js/live_freshness.test.js src/js/test/log_import_beemuu.test.cjs
+
+      - name: Lint TOML profiles
+        run: node scripts/lint-toml.js
