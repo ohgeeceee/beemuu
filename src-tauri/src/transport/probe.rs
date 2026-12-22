@@ -101,9 +101,29 @@ fn is_enet_link_ip(ip: IpAddr) -> bool {
     matches!(ip, IpAddr::V4(v4) if !v4.is_loopback() && v4.is_link_local())
 }
 
+/// Parse `/proc/net/fib_trie` for a `/32 host LOCAL` IPv4 address that
+/// satisfies `is_enet_link_ip`.
+#[cfg(any(target_os = "linux", test))]
+fn parse_fib_trie_link_local(contents: &str) -> Option<String> {
+    let mut prev_ip: Option<Ipv4Addr> = None;
+    for line in contents.lines() {
+        let trimmed = line.trim();
+        if trimmed == "/32 host LOCAL" {
+            if let Some(ip) = prev_ip {
+                if is_enet_link_ip(IpAddr::V4(ip)) {
+                    return Some(ip.to_string());
+                }
+            }
+        }
+        prev_ip = trimmed
+            .strip_prefix("|-- ")
+            .and_then(|s| s.trim().parse::<Ipv4Addr>().ok());
+    }
+    None
+}
+
 /// Detect whether the host has an active non-loopback link-local IPv4
-/// interface (or on Linux, a wired Ethernet/USB NIC with carrier up) suitable
-/// for ENET communication, returning the local IP or interface name.
+/// interface suitable for ENET communication, returning its local IP.
 fn detect_enet_interface() -> Option<String> {
     if let Ok(sock) = UdpSocket::bind("0.0.0.0:0") {
         if sock.set_broadcast(true).is_ok()
@@ -118,22 +138,9 @@ fn detect_enet_interface() -> Option<String> {
     }
 
     #[cfg(target_os = "linux")]
-    if let Ok(entries) = std::fs::read_dir("/sys/class/net") {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let Some(iface) = name.to_str() else { continue };
-            let is_wired = iface.starts_with("en")
-                || iface.starts_with("eth")
-                || iface.starts_with("usb");
-            if !is_wired {
-                continue;
-            }
-            let carrier_path = entry.path().join("carrier");
-            if let Ok(carrier) = std::fs::read_to_string(carrier_path) {
-                if carrier.trim() == "1" {
-                    return Some(iface.to_string());
-                }
-            }
+    if let Ok(fib_trie) = std::fs::read_to_string("/proc/net/fib_trie") {
+        if let Some(ip) = parse_fib_trie_link_local(&fib_trie) {
+            return Some(ip);
         }
     }
 
@@ -312,5 +319,25 @@ mod tests {
         assert!(!is_enet_link_ip(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 5))));
         assert!(!is_enet_link_ip(IpAddr::V4(Ipv4Addr::LOCALHOST)));
         assert!(is_enet_link_ip(IpAddr::V4(Ipv4Addr::from(0xA9FE_0A05u32))));
+    }
+
+    #[test]
+    fn test_parse_fib_trie_link_local() {
+        let lan_only = "\
+Local:\n\
+        |-- 192.168.0.2\n\
+           /32 host LOCAL\n\
+        |-- 127.0.0.1\n\
+           /32 host LOCAL\n";
+        assert_eq!(parse_fib_trie_link_local(lan_only), None);
+
+        let link_local_ip = Ipv4Addr::from(0xA9FE_0A05u32);
+        let with_enet = format!(
+            "Local:\n        |-- 192.168.0.2\n           /32 host LOCAL\n        |-- {link_local_ip}\n           /32 host LOCAL\n"
+        );
+        assert_eq!(
+            parse_fib_trie_link_local(&with_enet),
+            Some(link_local_ip.to_string())
+        );
     }
 }
