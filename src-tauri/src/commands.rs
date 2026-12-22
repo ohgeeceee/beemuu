@@ -98,6 +98,7 @@ pub async fn connect(
     // here on is recorded.
     stop_keepalive(&state)?;
     lock_state(&state.traffic)?.clear();
+    lock_state(&state.unlocked)?.clear();
     let mut t: Box<dyn Transport> =
         Box::new(RecordingTransport::new(inner, Arc::clone(&state.traffic)));
     let name = t.name().to_string();

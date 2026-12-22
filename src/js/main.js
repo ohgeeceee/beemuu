@@ -657,7 +657,7 @@ function applyConnectionLifecycle(lifecycle, epoch) {
         .then((nextLifecycle) => applyConnectionLifecycle(nextLifecycle, epoch))
         .catch(() => {})
         .finally(() => {
-          reconnectInFlight = false;
+          if (epoch === reconnectCancelledEpoch) reconnectInFlight = false;
         });
     }
     return;
@@ -706,6 +706,7 @@ $("btn-connect").addEventListener("click", async () => {
   connectionBusy = true;
   connectionError = false;
   reconnectCancelledEpoch++;
+  reconnectInFlight = false;
   wasReconnecting = false;
   stopConnectionStatePolling();
   renderReconnectBanner("Disconnected");

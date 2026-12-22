@@ -249,6 +249,19 @@ mod tests {
     }
 
     #[test]
+    fn test_vin_unreadable_after_reconnect_transitions_to_faulted() {
+        let mut coord = ReconnectCoordinator::new(ReconnectPolicy::default());
+        coord.begin_reconnect("link lost", None);
+        let state = coord.on_reconnect_success(
+            "kdcan".to_string(),
+            Some("WBAPH5C55BA123456"),
+            None,
+        );
+        assert!(matches!(state, ConnectionLifecycle::Faulted { .. }));
+        assert_eq!(coord.state(), &state);
+    }
+
+    #[test]
     fn test_vin_match_or_absent_transitions_to_connected() {
         let mut coord = ReconnectCoordinator::new(ReconnectPolicy::default());
         coord.begin_reconnect("link lost", None);
