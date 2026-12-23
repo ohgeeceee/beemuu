@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### [6.2.0] — Draft ("Field Validation & Replay")
+
+v6.2.0 hardens physical adapter/protocol reliability, introduces standalone
+E46/KWP2000 & OBD2 evidence pack validation with deterministic offline replay
+in CI, and adds a read-only service-bay interpretation view plus narrow-screen
+and accessibility polish. *(Version bump and release tag remain Tier C.)*
+
+- **Adapter health probe & auto-reconnect (Update 2, PR #426):**
+  - Read-only `probe_adapter_health` command (`kdcan`: port presence, FTDI
+    `0403:6001` check, Linux sysfs `latency_timer != 1 ms` alert without OS
+    mutation, open/close sanity; `enet`: link-local `/proc/net/fib_trie` /
+    broadcast check + UDP `13400` DoIP discovery with zero hardcoded car IPs).
+  - Bounded `ReconnectCoordinator` (`500 ms` → `4000 ms`, max 5 attempts):
+    stops `keepalive.rs` and clears `AppState.unlocked` on `Reconnecting`,
+    never auto-retries `TransportError::Rejected`, and transitions to `Faulted`
+    if `protocol::read_vin` mismatches or cannot verify VIN on re-open.
+  - Wired `get_latest_can_frames` for `SimTransport` (`#btn-check-adapter`,
+    `#probe-result`, `#reconnect-banner`, and First BMW Scan Guide hints).
+- **E46/OBD2 evidence packs, `ReplayTransport`, & RC CI gate (Update 3, PR #427):**
+  - Added standalone [docs/evidence/schema-kwp-obd2.json](docs/evidence/schema-kwp-obd2.json),
+    baseline fixtures (`e46-ms43.kwp.json`, `obd2-generic.obd2.json`), and
+    `validate_kwp_obd2_records` in `scripts/validate_evidence_packs.py`
+    without altering `community/profiles/*.toml` or `docs/evidence/coverage.toml`.
+  - Added deterministic `ReplayTransport` (`src-tauri/src/transport/replay.rs`)
+    supporting recorded `TrafficEntry[]` replay, fault injection, and `CanFrameDto`.
+  - Added `src/js/replay_bundle.js` (`buildReplayBundle`, `parseReplayBundle`,
+    `trafficEntriesToKwpObd2Pack`) with VIN redaction (`wmi` + `serial_last6`)
+    and `buildLogCsv` / `parseBeemuuCsv` round-trip.
+  - Added `rc-replay-gate` CI job in `.github/workflows/test.yml`.
+- **Service-bay interpretation & narrow-screen/a11y QA (PR #428):**
+  - Added read-only `src/js/service_bay_view.js` (`#service-bay-summary`)
+    correlating Predictive CBS state, recurring DTCs, and freeze-frame context.
+  - Added `@media (max-width: 768px)` containment rules, extended light/dark
+    `:focus-visible` outlines, and fixed a shadowed duplicate `id="log-scrubber"`.
+
 ## [6.1.0] — 2026-12-10
 
 # BeeEmUu v6.1.0 — Trust and Evidence
