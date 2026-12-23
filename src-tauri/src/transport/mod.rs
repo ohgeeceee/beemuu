@@ -45,10 +45,18 @@ impl std::error::Error for TransportError {}
 pub type Result<T> = std::result::Result<T, TransportError>;
 
 /// Raw CAN frame DTO exposed to the frontend live CAN decoder (`src/js/live_can_source.js`).
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CanFrameDto {
     pub id: u32,
     pub data: Vec<u8>,
+}
+
+/// Cursor snapshot for offline `ReplayTransport` stepping in the desktop UI.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ReplayStatusDto {
+    pub cursor: usize,
+    pub total: usize,
+    pub current: Option<record::TrafficEntry>,
 }
 
 /// A connected diagnostic interface.
@@ -61,6 +69,12 @@ pub trait Transport: Send {
     fn disconnect(&mut self) {}
     fn latest_can_frames(&self) -> Vec<CanFrameDto> {
         Vec::new()
+    }
+    fn replay_status(&self) -> Option<ReplayStatusDto> {
+        None
+    }
+    fn replay_step(&mut self, _delta: isize) -> Option<ReplayStatusDto> {
+        None
     }
 }
 
@@ -78,6 +92,12 @@ pub enum TransportConfig {
     Enet { addr: String, #[serde(default)] auto_discover: bool },
     /// Built-in simulated E90 — no hardware required.
     Sim {},
+    /// Offline replay from a recorded `TrafficEntry[]` bundle.
+    Replay {
+        entries: Vec<record::TrafficEntry>,
+        #[serde(default)]
+        can_frames: Vec<CanFrameDto>,
+    },
 }
 
 /// Lets the app's shared `Arc<Mutex<Option<Box<dyn Transport>>>>` slot be
@@ -103,6 +123,12 @@ impl Transport for Option<Box<dyn Transport>> {
             .map(|t| t.latest_can_frames())
             .unwrap_or_default()
     }
+    fn replay_status(&self) -> Option<ReplayStatusDto> {
+        self.as_ref().and_then(|t| t.replay_status())
+    }
+    fn replay_step(&mut self, delta: isize) -> Option<ReplayStatusDto> {
+        self.as_mut().and_then(|t| t.replay_step(delta))
+    }
 }
 
 pub fn open(config: &TransportConfig) -> Result<Box<dyn Transport>> {
@@ -117,6 +143,10 @@ pub fn open(config: &TransportConfig) -> Result<Box<dyn Transport>> {
             enet::EnetTransport::open(&enet::resolve_addr(addr, *auto_discover)?)?,
         )),
         TransportConfig::Sim {} => Ok(Box::new(sim::SimTransport::new())),
+        TransportConfig::Replay { entries, can_frames } => Ok(Box::new(
+            replay::ReplayTransport::from_entries(entries.clone())
+                .with_can_frames(can_frames.clone()),
+        )),
     }
 }
 

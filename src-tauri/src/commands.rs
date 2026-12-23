@@ -222,6 +222,23 @@ async fn attempt_reconnect_impl(state: &AppState) -> Result<ConnectionLifecycle,
     }
 }
 
+#[tauri::command]
+pub async fn replay_status(
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<crate::transport::ReplayStatusDto>, String> {
+    let guard = lock_state(&state.transport)?;
+    Ok(guard.replay_status())
+}
+
+#[tauri::command]
+pub async fn replay_step(
+    state: tauri::State<'_, AppState>,
+    delta: isize,
+) -> Result<Option<crate::transport::ReplayStatusDto>, String> {
+    let mut guard = lock_state(&state.transport)?;
+    Ok(guard.replay_step(delta))
+}
+
 fn classify_transport_error(err: &str) -> Option<TransportError> {
     if let Some(rest) = err.strip_prefix("I/O error: ") {
         Some(TransportError::Io(rest.to_string()))

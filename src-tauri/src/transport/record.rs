@@ -112,4 +112,12 @@ impl Transport for RecordingTransport {
     fn latest_can_frames(&self) -> Vec<CanFrameDto> {
         self.inner.latest_can_frames()
     }
+
+    fn replay_status(&self) -> Option<super::ReplayStatusDto> {
+        self.inner.replay_status()
+    }
+
+    fn replay_step(&mut self, delta: isize) -> Option<super::ReplayStatusDto> {
+        self.inner.replay_step(delta)
+    }
 }

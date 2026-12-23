@@ -190,8 +190,12 @@ fn detect_enet_interface() -> Option<String> {
 /// Never transmits diagnostic bytes to any ECU.
 pub fn probe_adapter(config: &TransportConfig) -> ProbeReport {
     match config {
-        TransportConfig::Sim {} => ProbeReport {
-            adapter: "sim".to_string(),
+        TransportConfig::Sim {} | TransportConfig::Replay { .. } => ProbeReport {
+            adapter: if matches!(config, TransportConfig::Replay { .. }) {
+                "replay".to_string()
+            } else {
+                "sim".to_string()
+            },
             ok: true,
             port: None,
             ftdi_present: None,

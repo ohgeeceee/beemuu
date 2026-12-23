@@ -1,9 +1,10 @@
 //! Deterministic offline replay transport for recorded `TrafficEntry` logs.
 
 use super::record::TrafficEntry;
-use super::{CanFrameDto, Result, Transport, TransportError};
+use super::{CanFrameDto, ReplayStatusDto, Result, Transport, TransportError};
 
 struct ReplayEntry {
+    raw: TrafficEntry,
     target: u8,
     request: Option<Vec<u8>>,
     ok: bool,
@@ -50,17 +51,21 @@ impl ReplayTransport {
     pub fn from_entries(entries: Vec<TrafficEntry>) -> Self {
         let parsed = entries
             .into_iter()
-            .map(|e| ReplayEntry {
-                target: e.target,
-                request: parse_hex(&e.request).ok(),
-                ok: e.ok,
-                response: if e.ok {
-                    parse_hex(&e.response)
-                } else {
-                    Ok(Vec::new())
-                },
-                detail: e.detail,
-                consumed: false,
+            .map(|e| {
+                let raw = e.clone();
+                ReplayEntry {
+                    raw,
+                    target: e.target,
+                    request: parse_hex(&e.request).ok(),
+                    ok: e.ok,
+                    response: if e.ok {
+                        parse_hex(&e.response)
+                    } else {
+                        Ok(Vec::new())
+                    },
+                    detail: e.detail,
+                    consumed: false,
+                }
             })
             .collect();
 
@@ -128,6 +133,39 @@ impl Transport for ReplayTransport {
 
     fn latest_can_frames(&self) -> Vec<CanFrameDto> {
         self.can_frames.clone()
+    }
+
+    fn replay_status(&self) -> Option<ReplayStatusDto> {
+        let total = self.entries.len();
+        let idx = if total == 0 { 0 } else { self.cursor.min(total - 1) };
+        Some(ReplayStatusDto {
+            cursor: idx,
+            total,
+            current: self.entries.get(idx).map(|e| e.raw.clone()),
+        })
+    }
+
+    fn replay_step(&mut self, delta: isize) -> Option<ReplayStatusDto> {
+        let total = self.entries.len();
+        if total == 0 {
+            return self.replay_status();
+        }
+        if delta == 0 {
+            self.cursor = 0;
+            for e in &mut self.entries {
+                e.consumed = false;
+            }
+        } else if delta > 0 {
+            let next = self.cursor.saturating_add(delta as usize).min(total - 1);
+            self.cursor = next;
+        } else {
+            let back = delta.unsigned_abs();
+            self.cursor = self.cursor.saturating_sub(back);
+            for i in self.cursor..total {
+                self.entries[i].consumed = false;
+            }
+        }
+        self.replay_status()
     }
 }
 
@@ -237,5 +275,20 @@ mod tests {
         let mut t = ReplayTransport::from_traffic_json(json).expect("valid traffic JSON");
         assert_eq!(t.request(0x12, &[0x22, 0xF1, 0x90]).unwrap(), vec![0x62, 0xF1, 0x90, 0x57, 0x42]);
         assert!(ReplayTransport::from_traffic_json("{not valid json").is_err());
+    }
+
+    #[test]
+    fn test_replay_step_forward_backward_and_reset() {
+        let mut t = ReplayTransport::from_entries(vec![
+            entry(1, 0x12, "01 0C", "41 0C 0B B8", true, ""),
+            entry(2, 0x12, "01 05", "41 05 82", true, ""),
+        ]);
+        assert_eq!(t.replay_status().unwrap().cursor, 0);
+        assert_eq!(t.replay_step(1).unwrap().cursor, 1);
+        assert_eq!(t.replay_step(-1).unwrap().cursor, 0);
+        assert_eq!(t.request(0x12, &[0x01, 0x0C]).unwrap(), vec![0x41, 0x0C, 0x0B, 0xB8]);
+        let reset = t.replay_step(0).unwrap();
+        assert_eq!(reset.cursor, 0);
+        assert_eq!(t.request(0x12, &[0x01, 0x0C]).unwrap(), vec![0x41, 0x0C, 0x0B, 0xB8]);
     }
 }
