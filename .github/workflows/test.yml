@@ -159,7 +159,10 @@ jobs:
         run: python3 scripts/validate_evidence_packs.py
 
       - name: JS replay, CAN source, freshness & log import tests
-        run: node --test src/js/replay_bundle.test.js src/js/live_can_source.test.js src/js/live_freshness.test.js src/js/test/log_import_beemuu.test.cjs
+        run: node --test src/js/replay_bundle.test.js src/js/replay_ui.test.js src/js/live_can_source.test.js src/js/live_freshness.test.js src/js/test/log_import_beemuu.test.cjs src/js/a11y_responsive.test.js src/js/test/script_globals.test.cjs
+
+      - name: Script-collision guard
+        run: node scripts/check-script-collisions.cjs
 
       - name: Lint TOML profiles
         run: node scripts/lint-toml.js
