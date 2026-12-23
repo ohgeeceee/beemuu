@@ -39,14 +39,41 @@ function redactCsvVin(csvText, rawVin) {
  * }} [opts]
  * @returns {{ version: 1, captured_at: string, vehicle: object|null, adapter: object|null, entries: Array<object>, csv: string|null }}
  */
+function redactEntryVin(entry) {
+  if (!entry || typeof entry !== "object") return entry;
+  const copy = { ...entry };
+  if (typeof copy.response === "string") {
+    const tokens = copy.response.trim().split(/\s+/).filter(Boolean).map((t) => t.toUpperCase());
+    let vinStart = -1;
+    if (tokens.length >= 20 && tokens[0] === "62" && tokens[1] === "F1" && tokens[2] === "90") {
+      vinStart = 3;
+    } else if (tokens.length >= 19 && tokens[0] === "5A" && tokens[1] === "90") {
+      vinStart = 2;
+    } else if (tokens.length >= 20 && tokens[0] === "49" && tokens[1] === "02") {
+      vinStart = 3;
+    }
+    if (vinStart >= 0) {
+      const end = Math.min(tokens.length, vinStart + 17);
+      for (let i = vinStart; i < end; i++) {
+        tokens[i] = "58";
+      }
+      copy.response = tokens.join(" ");
+    }
+  }
+  return copy;
+}
+
 function buildReplayBundle(opts) {
   const options = opts && typeof opts === "object" ? opts : {};
+  const redactVin = Boolean(options.redactVin);
   const entries = Array.isArray(options.entries)
-    ? options.entries.map((e) => (e && typeof e === "object" ? { ...e } : e))
+    ? options.entries.map((e) => {
+        if (!e || typeof e !== "object") return e;
+        return redactVin ? redactEntryVin(e) : { ...e };
+      })
     : [];
   const vehicle = clonePlainObject(options.vehicle);
   const adapter = clonePlainObject(options.adapter);
-  const redactVin = Boolean(options.redactVin);
   const capturedAt = typeof options.capturedAt === "string" && options.capturedAt.trim()
     ? options.capturedAt.trim()
     : new Date().toISOString();
@@ -208,7 +235,7 @@ function trafficEntriesToKwpObd2Pack(entries, opts) {
   }
 
   const adapterBase = clonePlainObject(options.adapter) || {};
-  if (adapterBase.kind !== "enet" && adapterBase.kind !== "kdcan") {
+  if (adapterBase.kind !== "enet" && adapterBase.kind !== "kdcan" && adapterBase.kind !== "obd2") {
     adapterBase.kind = "kdcan";
   }
 

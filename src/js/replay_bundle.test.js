@@ -174,3 +174,27 @@ test("buildLogCsv -> buildReplayBundle -> parseReplayBundle -> parseBeemuuCsv pr
     { x: 0.5, y: 1200 },
   ]);
 });
+
+test("buildReplayBundle with redactVin scrubs raw VIN-read hex responses in entries", () => {
+  const vinHex = "57 42 41 56 42 31 33 35 30 36 4B 54 31 32 33 34 35";
+  const bundle = buildReplayBundle({
+    entries: [
+      { seq: 1, target: 0x12, request: "22 F1 90", response: `62 F1 90 ${vinHex}`, ok: true },
+      { seq: 2, target: 0x12, request: "1A 90", response: `5A 90 ${vinHex}`, ok: true },
+      { seq: 3, target: 0x7e0, request: "09 02", response: `49 02 01 ${vinHex}`, ok: true },
+    ],
+    redactVin: true,
+  });
+
+  assert.equal(bundle.entries[0].response, "62 F1 90 " + Array(17).fill("58").join(" "));
+  assert.equal(bundle.entries[1].response, "5A 90 " + Array(17).fill("58").join(" "));
+  assert.equal(bundle.entries[2].response, "49 02 01 " + Array(17).fill("58").join(" "));
+});
+
+test("trafficEntriesToKwpObd2Pack preserves adapter.kind obd2", () => {
+  const pack = trafficEntriesToKwpObd2Pack(
+    [{ seq: 1, target: 0x7e0, request: "01 0C", response: "41 0C 0B B8", ok: true }],
+    { protocol: "obd2", vehicle: { chassis: "E46" }, adapter: { kind: "obd2" } }
+  );
+  assert.equal(pack[0].adapter.kind, "obd2");
+});

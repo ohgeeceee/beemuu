@@ -219,4 +219,23 @@ mod tests {
         assert_eq!(got[1].id, 0x1D0);
         assert_eq!(got[1].data, vec![0x78, 0x00]);
     }
+
+    #[test]
+    fn test_from_traffic_json_valid_and_invalid() {
+        let json = r#"[
+            {
+                "seq": 1,
+                "t_ms": 10,
+                "target": 18,
+                "request": "22 F1 90",
+                "response": "62 F1 90 57 42",
+                "ok": true,
+                "detail": "",
+                "dur_ms": 4
+            }
+        ]"#;
+        let mut t = ReplayTransport::from_traffic_json(json).expect("valid traffic JSON");
+        assert_eq!(t.request(0x12, &[0x22, 0xF1, 0x90]).unwrap(), vec![0x62, 0xF1, 0x90, 0x57, 0x42]);
+        assert!(ReplayTransport::from_traffic_json("{not valid json").is_err());
+    }
 }
