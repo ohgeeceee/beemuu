@@ -10,16 +10,17 @@ review shows, and what is still missing.
 | Layer | Mechanism | Where |
 |---|---|---|
 | Registry authenticity | Ed25519 signature over the exact `registry.json` bytes | `src/js/marketplace_verify.js` |
+| Author authenticity & key pinning | Per-plugin Ed25519 archive signature (`verifyAuthorSignature`) + pinned `authorKey` rotation/drop review | `src/js/marketplace_verify.js`, `marketplace_store.js`, `marketplace_trust.js` |
 | Package integrity | SHA-256 of the archive compared to the registry entry **before** extraction | `marketplace_ui.js` → `downloadVerifiedPackage` |
 | Package/registry agreement | the archive's `plugin.json` id, version and capabilities must equal the registry entry | `marketplace_ui.js` |
 | Consent | every capability is classified as granted or refused with a reason before anything is stored | `marketplace_runner.js` → `grantsFor` |
 | Vehicle access at run time | read-only session, re-derived grants, revocation, stop | `plugin_session.js` |
 
-A digest is not a signature. The registry is signed; individual packages are
-covered by their digest in that signed registry. **Per-plugin author keys
-(a package signed by its own author, verified without trusting the registry)
-remain unimplemented** — that is the remaining gap, and it needs a key
-distribution story before it can be built honestly.
+Per-plugin author Ed25519 verification (`verifyAuthorSignature`) and pinned
+`authorKey` storage/review (`author-key-changed` / `author-key-dropped`) are
+now implemented alongside registry signatures and SHA-256 digest checks. Unsigned
+legacy packages still fall back to `"unsigned"` rather than silently claiming
+author verification.
 
 ## What the review adds
 

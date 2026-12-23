@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### [6.2.1] – [7.0.0] — Draft Arc ("Replay, Profiles & Author Trust")
+
+*(Version bumps and git release tags remain Tier C maintainer decisions.)*
+
+- **`v6.2.1` Patch (PR #430, #431):** Windows FTDI registry `LatencyTimer`
+  lookup in `probe.rs`, raw VIN-read hex scrubbing (`62 F1 90`, `5A 90`,
+  `49 02`) in `replay_bundle.js`, `adapter.kind: "obd2"` schema alignment,
+  `ReplayTransport::from_traffic_json` unit test, and `script_globals` fix.
+- **`v6.3.0` Offline Session Replay in Desktop UI (PR #432):** Added
+  `TransportConfig::Replay`, `replay_status` / `replay_step` Tauri commands,
+  `"Replay file (offline)"` connection mode, and `#replay-controls` step
+  inspector (`Prev` / `Next` / `Reset`).
+- **`v6.4.0` E46 & OBD2 Live-Data Profiles (PR #434):** Added
+  `community/profiles/e46_ms43.toml`, `community/profiles/obd2_generic.toml`,
+  `docs/evidence/coverage.toml` gap mappings, and regenerated `signal_index`.
+- **`v6.5.0` Author Signatures & Key Pinning (PR #435):** Added Ed25519
+  per-plugin `verifyAuthorSignature` in `marketplace_verify.js`, pinned
+  `authorKey` storage in `marketplace_store.js`, and `author-key-changed` /
+  `author-key-dropped` review items in `marketplace_trust.js`.
+- **`v6.6.0` Plugin Sandbox & Permission Audit Inspector (PR #436):** Added
+  `src/js/plugin_audit_view.js` and `#plugin-audit-panel` in the Plugins view.
+- **`v6.7.0` One-Click Replay Bundle Export (PR #437):** Added `"Replay JSON"`
+  (`#btn-traffic-replay-export`) in Traffic Monitor exporting VIN-redacted
+  `ReplayBundle` JSON.
+- **`v6.8.0` Service-Bay Auto-Refresh & Freeze Correlation (PR #438):** Added
+  `correlateFreezeFrames`, `formatServiceBayText`, and live auto-refresh on
+  `beemuu:fault-read` and CBS snapshot updates.
+- **`v6.9.0` / `v7.0.0` RC Quality Gate & Release Readiness:** Expanded
+  `rc-replay-gate` CI checks and updated `docs/plugin-trust.md` and
+  `CHANGELOG.md`.
+
 ### [6.2.0] — Draft ("Field Validation & Replay")
 
 v6.2.0 hardens physical adapter/protocol reliability, introduces standalone
