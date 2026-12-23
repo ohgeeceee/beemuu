@@ -31,6 +31,7 @@ let livePeakState = {};
 let unlockStates = new Map(); // address -> bool
 let secCountdown = null; // interval id for NRC 0x37 retry countdown
 let lastDtcs = []; // cached DTCs for CSV export
+let lastRecurringCallouts = []; // cached recurring-DTC callouts for service-bay view
 let lastLiveValues = []; // latest successful live-data sweep; stale channels are filtered by the bridge
 const profileThemes = {}; // profile id -> gauge colour overrides from [profile.theme]
 let workspaceState = {}; // persisted UI prefs — single source of truth (js/workspace.js)
@@ -1039,6 +1040,7 @@ async function renderHistoryCallout(dtcs) {
   // Always start by hiding — only show when the helper says so.
   banner.classList.add("hidden");
   list.innerHTML = "";
+  lastRecurringCallouts = [];
   if (!Array.isArray(dtcs) || dtcs.length === 0) return;
   if (!window.beeemuuDtcHistory || typeof window.beeemuuDtcHistory.queryDtcHistory !== "function") return;
   if (!window.beeemuuRecurringDtc || typeof window.beeemuuRecurringDtc.computeCallout !== "function") return;
@@ -1050,6 +1052,7 @@ async function renderHistoryCallout(dtcs) {
     return; // best-effort: query failed → no banner
   }
   const rows = window.beeemuuRecurringDtc.computeCallout(dtcs, summary, Date.now());
+  lastRecurringCallouts = Array.isArray(rows) ? rows : [];
   if (!rows || rows.length === 0) return;
   banner.classList.remove("hidden");
   list.innerHTML = "";
@@ -5152,8 +5155,8 @@ if ($("service-bay-refresh") && window.BeemuuServiceBay) {
         ) || [];
       }
     } catch (_) {}
-    const dtcs = Array.isArray(window.beeemuuLastDtcs) ? window.beeemuuLastDtcs : [];
-    const recurringCallouts = Array.isArray(window.beeemuuLastCallouts) ? window.beeemuuLastCallouts : [];
+    const dtcs = Array.isArray(lastDtcs) ? lastDtcs : [];
+    const recurringCallouts = Array.isArray(lastRecurringCallouts) ? lastRecurringCallouts : [];
     const summary = window.BeemuuServiceBay.buildServiceBaySummary({
       cbsItems,
       dtcs,
