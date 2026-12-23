@@ -5233,3 +5233,20 @@ if ($("btn-replay-load") && $("replay-file-input")) {
 if ($("replay-prev")) $("replay-prev").addEventListener("click", () => stepReplay(-1));
 if ($("replay-next")) $("replay-next").addEventListener("click", () => stepReplay(1));
 if ($("replay-reset")) $("replay-reset").addEventListener("click", () => stepReplay(0));
+
+if ($("plugin-audit-refresh") && window.BeemuuPluginAudit) {
+  $("plugin-audit-refresh").addEventListener("click", () => {
+    const body = $("plugin-audit-body");
+    if (!body) return;
+    let installed = [];
+    try {
+      const raw = localStorage.getItem("beeemuu.plugins.marketplace.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) installed = parsed;
+      }
+    } catch (_) {}
+    const report = window.BeemuuPluginAudit.summarizePluginAudit({ installed, auditEvents: [] });
+    window.BeemuuPluginAudit.renderPluginAudit(body, report);
+  });
+}

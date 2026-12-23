@@ -109,6 +109,15 @@
         <h3>Installed</h3>
         <div id="plugins-installed" class="plugin-grid"></div>
         <div id="plugins-detail" class="plugin-detail"></div>
+        <section id="plugin-audit-panel" class="panel" aria-labelledby="plugin-audit-heading" style="margin:12px 0">
+          <div class="panel-head">
+            <span id="plugin-audit-heading">Sandbox &amp; Permission Audit</span>
+            <button id="plugin-audit-refresh" class="btn btn-small" type="button">Refresh audit</button>
+          </div>
+          <div id="plugin-audit-body" class="service-bay-body" aria-live="polite">
+            <p class="muted">Inspect pinned author keys, granted capabilities, and refused or revoked session calls.</p>
+          </div>
+        </section>
         <h3>Discover</h3>
         <p class="muted">Catalog included with this app version. Import a package file to try a newer community release.</p>
         <div id="plugins-catalog" class="plugin-grid">Loading catalog…</div>
@@ -1225,6 +1234,7 @@
   <script src="js/v4_ui.js"></script>
   <script src="js/plugins.js"></script>
   <script src="js/plugins_ui.js"></script>
+  <script src="js/plugin_audit_view.js"></script>
   <script src="js/plugins_boot.js"></script>
   <script src="js/plugin_host.js"></script>
   <script src="js/marketplace_registry.js"></script>
