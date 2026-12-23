@@ -465,6 +465,92 @@
       ]
     },
     {
+      "id": "e46_ms43",
+      "label": "E46 M54 (MS43/MS45 K-line) [community] [needs verification]",
+      "param": [
+        {
+          "decode": "u16_quarter",
+          "id": "rpm",
+          "label": "Engine speed [needs verification]",
+          "max": 7000.0,
+          "min": 0.0,
+          "query": "obd:0C",
+          "target": 18,
+          "unit": "rpm"
+        },
+        {
+          "decode": "temp_u8",
+          "id": "coolant",
+          "label": "Coolant temp [needs verification]",
+          "max": 130.0,
+          "min": -40.0,
+          "query": "obd:05",
+          "target": 18,
+          "unit": "°C"
+        },
+        {
+          "decode": "u8",
+          "id": "speed",
+          "label": "Vehicle speed [needs verification]",
+          "max": 255.0,
+          "min": 0.0,
+          "query": "obd:0D",
+          "target": 18,
+          "unit": "km/h"
+        },
+        {
+          "decode": "percent_a",
+          "id": "throttle",
+          "label": "Throttle position [needs verification]",
+          "max": 100.0,
+          "min": 0.0,
+          "query": "obd:11",
+          "target": 18,
+          "unit": "%"
+        },
+        {
+          "decode": "percent_a",
+          "id": "load",
+          "label": "Engine load [needs verification]",
+          "max": 100.0,
+          "min": 0.0,
+          "query": "obd:04",
+          "target": 18,
+          "unit": "%"
+        },
+        {
+          "decode": "temp_u8",
+          "id": "iat",
+          "label": "Intake air temp [needs verification]",
+          "max": 100.0,
+          "min": -40.0,
+          "query": "obd:0F",
+          "target": 18,
+          "unit": "°C"
+        },
+        {
+          "decode": "u16_div100",
+          "id": "maf",
+          "label": "Mass air flow [needs verification]",
+          "max": 300.0,
+          "min": 0.0,
+          "query": "obd:10",
+          "target": 18,
+          "unit": "g/s"
+        },
+        {
+          "decode": "u16",
+          "id": "kwp_status_1",
+          "label": "KWP2000 DME status block 0x01 [needs verification]",
+          "max": 7000.0,
+          "min": 0.0,
+          "query": "local:01",
+          "target": 18,
+          "unit": "rpm"
+        }
+      ]
+    },
+    {
       "id": "e70_n62_example",
       "label": "E70 X5 4.8i (N62B48) — example, verify before trusting",
       "param": [
@@ -1713,6 +1799,102 @@
           "query": "obd:62",
           "target": 18,
           "unit": "g/s"
+        }
+      ]
+    },
+    {
+      "id": "obd2_generic",
+      "label": "OBD-II Generic (SAE J1979 Mode 01) [community] [needs verification]",
+      "param": [
+        {
+          "decode": "u16_quarter",
+          "id": "rpm",
+          "label": "Engine speed [needs verification]",
+          "max": 8000.0,
+          "min": 0.0,
+          "query": "obd:0C",
+          "target": 18,
+          "unit": "rpm"
+        },
+        {
+          "decode": "temp_u8",
+          "id": "coolant",
+          "label": "Coolant temp [needs verification]",
+          "max": 135.0,
+          "min": -40.0,
+          "query": "obd:05",
+          "target": 18,
+          "unit": "°C"
+        },
+        {
+          "decode": "u8",
+          "id": "speed",
+          "label": "Vehicle speed [needs verification]",
+          "max": 255.0,
+          "min": 0.0,
+          "query": "obd:0D",
+          "target": 18,
+          "unit": "km/h"
+        },
+        {
+          "decode": "percent_a",
+          "id": "throttle",
+          "label": "Throttle position [needs verification]",
+          "max": 100.0,
+          "min": 0.0,
+          "query": "obd:11",
+          "target": 18,
+          "unit": "%"
+        },
+        {
+          "decode": "percent_a",
+          "id": "load",
+          "label": "Calculated engine load [needs verification]",
+          "max": 100.0,
+          "min": 0.0,
+          "query": "obd:04",
+          "target": 18,
+          "unit": "%"
+        },
+        {
+          "decode": "temp_u8",
+          "id": "iat",
+          "label": "Intake air temp [needs verification]",
+          "max": 110.0,
+          "min": -40.0,
+          "query": "obd:0F",
+          "target": 18,
+          "unit": "°C"
+        },
+        {
+          "decode": "u16_div100",
+          "id": "maf",
+          "label": "Mass air flow [needs verification]",
+          "max": 400.0,
+          "min": 0.0,
+          "query": "obd:10",
+          "target": 18,
+          "unit": "g/s"
+        },
+        {
+          "decode": "u16_milli",
+          "id": "volt",
+          "label": "Control module voltage [needs verification]",
+          "max": 16.0,
+          "min": 8.0,
+          "query": "obd:42",
+          "target": 18,
+          "unit": "V"
+        },
+        {
+          "decode": "temp_u8",
+          "id": "oil_temp",
+          "label": "Engine oil temp [needs verification]",
+          "max": 150.0,
+          "min": -40.0,
+          "query": "obd:5C",
+          "target": 18,
+          "unit": "°C"
         }
       ]
     },
