@@ -80,7 +80,7 @@
         "type": "object",
         "required": ["kind"],
         "properties": {
-          "kind": { "type": "string", "enum": ["enet", "kdcan"] },
+          "kind": { "type": "string", "enum": ["enet", "kdcan", "obd2"] },
           "cable": { "type": "string" },
           "latency_timer_ms": { "type": "integer", "minimum": 1 }
         },

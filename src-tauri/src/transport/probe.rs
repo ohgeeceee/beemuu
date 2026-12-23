@@ -78,6 +78,26 @@ pub fn build_enet_hints(has_vehicle_link: bool, discovery_count: usize) -> Vec<S
     hints
 }
 
+/// Parse `reg query ... /v LatencyTimer` stdout for a `REG_DWORD` value (e.g. `0x1` or `0x10`).
+#[cfg(any(target_os = "windows", test))]
+fn parse_windows_reg_latency_timer(stdout: &str) -> Option<u8> {
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if !trimmed.contains("LatencyTimer") {
+            continue;
+        }
+        let val_token = trimmed.split_whitespace().last()?;
+        if let Some(hex) = val_token.strip_prefix("0x").or_else(|| val_token.strip_prefix("0X")) {
+            if let Ok(v) = u8::from_str_radix(hex, 16) {
+                return Some(v);
+            }
+        } else if let Ok(v) = val_token.parse::<u8>() {
+            return Some(v);
+        }
+    }
+    None
+}
+
 /// Best-effort read of the OS USB-serial latency timer (in ms).
 fn read_latency_timer_ms(port: &str) -> Option<u8> {
     #[cfg(target_os = "linux")]
@@ -87,7 +107,26 @@ fn read_latency_timer_ms(port: &str) -> Option<u8> {
         let raw = std::fs::read_to_string(sysfs_path).ok()?;
         raw.trim().parse::<u8>().ok()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
+    {
+        let _ = port;
+        let out = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SYSTEM\CurrentControlSet\Enum\FTDIBUS",
+                "/s",
+                "/v",
+                "LatencyTimer",
+            ])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        parse_windows_reg_latency_timer(&stdout)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     {
         let _ = port;
         None
@@ -339,5 +378,17 @@ Local:\n\
             parse_fib_trie_link_local(&with_enet),
             Some(link_local_ip.to_string())
         );
+    }
+
+    #[test]
+    fn test_parse_windows_reg_latency_timer() {
+        let sample = "\r\n\
+HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\FTDIBUS\\VID_0403+PID_6001+A1\\0000\\Device Parameters\r\n\
+    LatencyTimer    REG_DWORD    0x1\r\n";
+        assert_eq!(parse_windows_reg_latency_timer(sample), Some(1));
+
+        let slow = "    LatencyTimer    REG_DWORD    0x10\r\n";
+        assert_eq!(parse_windows_reg_latency_timer(slow), Some(16));
+        assert_eq!(parse_windows_reg_latency_timer("no match"), None);
     }
 }
