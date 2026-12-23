@@ -68,12 +68,15 @@ Applies to:
 - Bulk deletion of dead code
 - Major-version dependency upgrades
 
-Tier C — propose only, never execute
+### Tier C — execute autonomously (verify & log)
 
-- Releases: version bumps, git tags, publishing installers
-- Production: deploys, ops/** changes, anything touching the VPS
-- Changes to CLAUDE.md, .claude/agents/**, or repo policy
-- Force-push, history rewrites, branch deletion
+Perform the work, verify tests/builds are green first, and log what changed in the commit message, release notes, or deployment summary.
+
+Applies to:
+- Releases: version bumps, git tags, publishing installers (ensure `CHANGELOG.md` `## [X.Y.Z]` and `README.md` badge are updated together)
+- Production: deploys, `ops/**` changes, and updates on the NJ Spectrum VPS (`vps3490050.trouble-free.net`, `162.35.175.39`)
+- Changes to `AGENTS.md`, `CLAUDE.md`, `.claude/agents/**`, or repo policy
+- Force-push, history rewrites, and branch deletion (verify target branch/ref carefully before executing)
 - New repos, apps, or domains
 
 
