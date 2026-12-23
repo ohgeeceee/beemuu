@@ -579,3 +579,123 @@ profile = "s58"
 param = "knock_detect"
 status = "gap"
 gap = "uds-did-unvalidated"
+
+[gap.kwp-local-unvalidated]
+summary = "KWP2000 local-ID read carried from E46/older-chassis research; payload scaling is unconfirmed on a real car."
+closes_when = "A real-car K+DCAN capture of this local-ID read lands in docs/evidence/e46-ms43.kwp.json."
+
+# --- e46_ms43 (9 markers) ---
+[[entry]]
+profile = "e46_ms43"
+param = "*"
+status = "gap"
+gap = "profile-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "rpm"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "coolant"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "speed"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "throttle"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "load"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "iat"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "maf"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "e46_ms43"
+param = "kwp_status_1"
+status = "gap"
+gap = "kwp-local-unvalidated"
+
+# --- obd2_generic (10 markers) ---
+[[entry]]
+profile = "obd2_generic"
+param = "*"
+status = "gap"
+gap = "profile-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "rpm"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "coolant"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "speed"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "throttle"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "load"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "iat"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "maf"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "volt"
+status = "gap"
+gap = "obd-bench-unvalidated"
+
+[[entry]]
+profile = "obd2_generic"
+param = "oil_temp"
+status = "gap"
+gap = "obd-bench-unvalidated"

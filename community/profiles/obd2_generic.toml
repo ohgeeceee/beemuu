@@ -1,0 +1,98 @@
+# Generic SAE J1979 OBD-II live-data profile (Mode 01).
+# Useful across OBD-II compliant ECUs over K+DCAN or ENET.
+# Markers remain [needs verification] until chassis bench captures land in
+# docs/evidence/obd2-generic.obd2.json and docs/evidence/coverage.toml.
+
+[[profile]]
+id = "obd2_generic"
+label = "OBD-II Generic (SAE J1979 Mode 01) [community] [needs verification]"
+
+  [[profile.param]]
+  id = "rpm"
+  label = "Engine speed [needs verification]"
+  unit = "rpm"
+  target = 0x12
+  query = "obd:0C"
+  decode = "u16_quarter"
+  min = 0.0
+  max = 8000.0
+
+  [[profile.param]]
+  id = "coolant"
+  label = "Coolant temp [needs verification]"
+  unit = "°C"
+  target = 0x12
+  query = "obd:05"
+  decode = "temp_u8"
+  min = -40.0
+  max = 135.0
+
+  [[profile.param]]
+  id = "speed"
+  label = "Vehicle speed [needs verification]"
+  unit = "km/h"
+  target = 0x12
+  query = "obd:0D"
+  decode = "u8"
+  min = 0.0
+  max = 255.0
+
+  [[profile.param]]
+  id = "throttle"
+  label = "Throttle position [needs verification]"
+  unit = "%"
+  target = 0x12
+  query = "obd:11"
+  decode = "percent_a"
+  min = 0.0
+  max = 100.0
+
+  [[profile.param]]
+  id = "load"
+  label = "Calculated engine load [needs verification]"
+  unit = "%"
+  target = 0x12
+  query = "obd:04"
+  decode = "percent_a"
+  min = 0.0
+  max = 100.0
+
+  [[profile.param]]
+  id = "iat"
+  label = "Intake air temp [needs verification]"
+  unit = "°C"
+  target = 0x12
+  query = "obd:0F"
+  decode = "temp_u8"
+  min = -40.0
+  max = 110.0
+
+  [[profile.param]]
+  id = "maf"
+  label = "Mass air flow [needs verification]"
+  unit = "g/s"
+  target = 0x12
+  query = "obd:10"
+  decode = "u16_div100"
+  min = 0.0
+  max = 400.0
+
+  [[profile.param]]
+  id = "volt"
+  label = "Control module voltage [needs verification]"
+  unit = "V"
+  target = 0x12
+  query = "obd:42"
+  decode = "u16_milli"
+  min = 8.0
+  max = 16.0
+
+  [[profile.param]]
+  id = "oil_temp"
+  label = "Engine oil temp [needs verification]"
+  unit = "°C"
+  target = 0x12
+  query = "obd:5C"
+  decode = "temp_u8"
+  min = -40.0
+  max = 150.0
