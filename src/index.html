@@ -26,64 +26,66 @@
         <option value="sim" data-i18n="sim">Simulator (virtual E90)</option>
         <option value="kdcan" data-i18n="kdcan">K+DCAN cable</option>
         <option value="enet" data-i18n="enet">ENET cable</option>
-        <option value="replay">Replay file (offline)</option>
+        <option value="replay" data-i18n="replay_file">Replay file (offline)</option>
       </select>
-      <button id="btn-conn-adv" class="btn btn-small" type="button" aria-expanded="false" title="Show cable/port options" data-i18n="connection">⚙ Connection</button>
-      <select id="lang-select" class="app-mode" aria-label="Language" title="Language / Sprache / Langue">
+      <button id="btn-conn-adv" class="btn btn-small" type="button" aria-expanded="false" title="Show cable/port options" data-i18n="connection" data-i18n-title="conn_adv_title">⚙ Connection</button>
+      <select id="lang-select" class="app-mode" aria-label="Language" title="Language / Sprache / Langue / Език">
         <option value="en">English</option>
         <option value="de">Deutsch</option>
         <option value="fr">Français</option>
+        <option value="bg">Български</option>
       </select>
+      <button id="btn-lang-toggle" class="btn btn-small" type="button" aria-label="Switch language (EN/BG)" title="Switch between English and Bulgarian (EN / БГ)">EN / БГ</button>
       <span id="conn-kdcan-opts" class="conn-opts hidden">
         <select id="conn-port"></select>
         <select id="conn-dcan">
-          <option value="auto" selected>Auto-detect</option>
+          <option value="auto" selected data-i18n="auto_detect">Auto-detect</option>
           <option value="true">D-CAN</option>
           <option value="false">K-line</option>
         </select>
       </span>
       <span id="conn-enet-opts" class="conn-opts hidden">
-        <input type="text" id="conn-addr" placeholder="169.254.x.x:6801 — or Discover" size="24" />
+        <input type="text" id="conn-addr" placeholder="169.254.x.x:6801 — or Discover" data-i18n-placeholder="enet_addr_placeholder" size="24" />
         <button id="btn-enet-discover" class="btn btn-small" type="button" title="DoIP broadcast discovery (UDP 13400)" data-i18n="discover">Discover</button>
         <select id="enet-discovered" class="hidden" title="Discovered vehicles — pick one to fill the address"></select>
       </span>
       <span id="conn-replay-opts" class="conn-opts hidden">
-        <button id="btn-replay-load" class="btn btn-small" type="button">Load replay…</button>
+        <button id="btn-replay-load" class="btn btn-small" type="button" data-i18n="load_replay">Load replay…</button>
         <input type="file" id="replay-file-input" class="hidden" accept=".json,application/json" aria-label="Replay JSON file" />
-        <span id="replay-file-label" class="muted">No file loaded</span>
+        <span id="replay-file-label" class="muted" data-i18n="no_file_loaded">No file loaded</span>
       </span>
-      <button id="btn-check-adapter" class="btn btn-small" type="button" title="Check adapter health without opening a diagnostic session">Check Adapter</button>
+      <button id="btn-check-adapter" class="btn btn-small" type="button" title="Check adapter health without opening a diagnostic session" data-i18n="check_adapter" data-i18n-title="check_adapter_title">Check Adapter</button>
       <button id="btn-connect" class="btn btn-primary" data-i18n="connect">Connect</button>
-      <select id="app-mode" class="app-mode" aria-label="App mode" title="Show more or fewer features">
+      <select id="app-mode" class="app-mode" aria-label="App mode" title="Show more or fewer features" data-i18n-title="app_mode_title">
         <option value="basic" data-i18n="mode_basic">Basic</option>
         <option value="advanced" data-i18n="mode_advanced">Advanced</option>
         <option value="developer" data-i18n="mode_developer">Developer</option>
       </select>
-      <button id="btn-theme" aria-label="Toggle dark/light theme" title="Toggle dark mode" role="switch" aria-checked="false">🌙</button>
-      <button id="btn-about" class="btn" title="About &amp; license">ⓘ</button>
+      <button id="btn-theme" aria-label="Toggle dark/light theme" title="Toggle dark mode" data-i18n-title="theme_toggle_title" role="switch" aria-checked="false">🌙</button>
+      <button id="btn-about" class="btn" title="About &amp; license" data-i18n-title="about_title">ⓘ</button>
     </div>
   </header>
   <div id="probe-result" class="conn-banner hidden" role="status" aria-live="polite"></div>
   <div id="reconnect-banner" class="conn-banner warn hidden" role="status" aria-live="polite"></div>
   <div id="replay-controls" class="conn-banner hidden" role="region" aria-label="Replay inspector">
-    <span id="replay-step-text">Replay: no active session</span>
-    <button id="replay-prev" class="btn btn-small" type="button">Prev</button>
-    <button id="replay-next" class="btn btn-small" type="button">Next</button>
-    <button id="replay-reset" class="btn btn-small" type="button">Reset</button>
+    <span id="replay-step-text" data-i18n="replay_no_session">Replay: no active session</span>
+    <button id="replay-prev" class="btn btn-small" type="button" data-i18n="prev">Prev</button>
+    <button id="replay-next" class="btn btn-small" type="button" data-i18n="next">Next</button>
+    <button id="replay-reset" class="btn btn-small" type="button" data-i18n="reset">Reset</button>
   </div>
 
   <!-- Cockpit command bar (v6.0.0) -->
   <div class="shell-commandbar" role="toolbar" aria-label="Shell controls">
     <button id="shell-rail-toggle" class="btn btn-small shell-tool" type="button" aria-expanded="true"
-      title="Hide or show the navigation rail (Ctrl+B)">⟨ Navigation</button>
+      title="Hide or show the navigation rail (Ctrl+B)" data-i18n="shell_nav_toggle" data-i18n-title="shell_nav_toggle_title">⟨ Navigation</button>
     <button id="shell-palette-open" class="shell-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K">
-      <span class="shell-search-label">Search or jump to…</span><kbd>Ctrl</kbd><kbd>K</kbd>
+      <span class="shell-search-label" data-i18n="shell_search_label">Search or jump to…</span><kbd>Ctrl</kbd><kbd>K</kbd>
     </button>
     <span class="shell-spacer"></span>
     <button id="shell-density" class="btn btn-small shell-tool" type="button" aria-pressed="false"
-      title="Switch comfortable / compact density (Ctrl+Shift+D)">◧ Comfortable</button>
+      title="Switch comfortable / compact density (Ctrl+Shift+D)" data-i18n="shell_density_comfortable" data-i18n-title="shell_density_title">◧ Comfortable</button>
     <button id="shell-shortcuts-open" class="btn btn-small shell-tool" type="button" aria-haspopup="dialog"
-      aria-keyshortcuts="?">? Shortcuts</button>
+      aria-keyshortcuts="?" data-i18n="shell_shortcuts_btn">? Shortcuts</button>
   </div>
 
   <!-- Tab bar -->
@@ -96,17 +98,17 @@
     <button class="tab" data-view="explorer" data-mode="developer" data-i18n="tab_explorer">Parameter Explorer</button>
     <button class="tab" data-view="info" data-mode="basic" data-i18n="tab_info">Vehicle Info</button>
     <button class="tab" data-view="snapshots" data-mode="advanced" data-i18n="tab_snapshots">Snapshots</button>
-    <button class="tab" data-view="plugins" data-mode="basic">Plugins</button>
+    <button class="tab" data-view="plugins" data-mode="basic" data-i18n="tab_plugins">Plugins</button>
   </nav>
 
   <main class="content">
     <section id="view-plugins" class="view">
       <div class="panel plugin-panel">
-        <h2>Community plugins</h2>
+        <h2 data-i18n="plugins_title">Community plugins</h2>
         <p>Add community data packs and JavaScript tools (single-file or multi-file bundles). Packages stay on this device and run only when you choose.</p>
         <div class="plugin-trust-center"><strong>Trust Center</strong><p>Every installed package is disabled until you enable it. Version 1 and 2 packages receive no vehicle, file, network, or page access. Publisher names are self-declared; a local digest detects package changes but does not prove who published it.</p></div>
         <p id="plugins-status" role="status" aria-live="polite"></p>
-        <h3>Installed</h3>
+        <h3 data-i18n="plugins_installed">Installed</h3>
         <div id="plugins-installed" class="plugin-grid"></div>
         <div id="plugins-detail" class="plugin-detail"></div>
         <section id="plugin-audit-panel" class="panel" aria-labelledby="plugin-audit-heading" style="margin:12px 0">
@@ -118,13 +120,13 @@
             <p class="muted">Inspect pinned author keys, granted capabilities, and refused or revoked session calls.</p>
           </div>
         </section>
-        <h3>Discover</h3>
+        <h3 data-i18n="plugins_discover">Discover</h3>
         <p class="muted">Catalog included with this app version. Import a package file to try a newer community release.</p>
         <div id="plugins-catalog" class="plugin-grid">Loading catalog…</div>
         <h3>Discover from the community registry</h3>
         <p class="muted">Reviewed community packages hosted on the Beemuu API. Install a package to review it before enabling.</p>
         <div id="plugins-registry" class="plugin-grid">Loading registry…</div>
-        <h3>Marketplace</h3>
+        <h3 data-i18n="plugins_marketplace">Marketplace</h3>
         <p class="muted">Community plugins from <code>plugins.beemuu.com</code>, verified against the registry by SHA-256 before install. Panels run in an isolated frame with no network access; vehicle writes are never granted.</p>
         <p><button id="plugins-marketplace-refresh" class="btn btn-small" type="button">Refresh</button> <input id="plugins-marketplace-filter" type="search" placeholder="Filter plugins…" aria-label="Filter marketplace plugins" style="max-width:220px"> <label for="plugins-marketplace-sort">Sort</label> <select id="plugins-marketplace-sort"><option value="name">Name A–Z</option><option value="category">Category</option><option value="official">Official first</option></select></p>
         <div id="plugins-marketplace-categories" role="group" aria-label="Filter marketplace by category">
@@ -139,13 +141,13 @@
         <div id="plugins-marketplace" class="plugin-grid"></div>
         <div id="plugins-marketplace-detail" class="plugin-detail"></div>
         <p class="muted">Have a plugin archive on disk? <label for="plugins-marketplace-sideload">Install from .zip</label> <input id="plugins-marketplace-sideload" type="file" accept=".zip,application/zip" style="max-width:280px"> — sideloaded packages have no registry digest; check the SHA-256 shown before confirming.</p>
-        <h3>Import a package</h3>
+        <h3 data-i18n="plugins_import_pkg">Import a package</h3>
         <label for="plugins-file">Choose a .beemuu-plugin.json file (up to 256 KiB)</label>
         <input id="plugins-file" type="file" accept=".json,application/json">
         <pre id="plugins-preview" class="plugin-output"></pre>
         <details><summary>Inspect package before installing</summary><pre id="plugins-package-source" class="plugin-output"></pre></details>
-        <button id="plugins-install" class="btn btn-primary" type="button" hidden>Install package</button>
-        <h3>Publish your plugin</h3>
+        <button id="plugins-install" class="btn btn-primary" type="button" hidden data-i18n="plugins_install_pkg">Install package</button>
+        <h3 data-i18n="plugins_publish">Publish your plugin</h3>
         <p>Download an authoring example above, edit its metadata and content, then import and test it here. Share your package file from your own GitHub repository. To include it in Beemuu’s catalog, submit a pull request adding the package to <code>src/plugins/catalog.json</code> in <code>ohgeeceee/beemuu</code>. Catalog submissions are reviewed before inclusion in an app build.</p>
         <p class="muted">The author guide is in <code>docs/PLUGINS.md</code>. Version 1 supports reference articles, live-data profile packs, and JSON-processing JavaScript tools. Hardware command permissions are not available.</p>
       </div>
@@ -153,7 +155,7 @@
     <!-- ============ VEHICLE TEST ============ -->
     <section id="view-vehicle" class="view active">
       <div id="first-scan-guide" class="panel" style="margin-bottom:12px" role="region" aria-label="First BMW scan guide">
-        <div class="panel-head"><span>First BMW scan</span><span class="muted">Read-only beginner guide</span></div>
+        <div class="panel-head"><span data-i18n="first_scan_title">First BMW scan</span><span class="muted" data-i18n="first_scan_sub">Read-only beginner guide</span></div>
         <div id="first-scan-guide-body" style="padding:12px"></div>
       </div>
       <div class="split">
@@ -163,7 +165,7 @@
             <button id="btn-scan" class="btn btn-small" data-i18n="run_vehicle_test" aria-label="Run vehicle test scan">Run vehicle test</button>
           </div>
           <ul id="ecu-tree" class="ecu-tree">
-            <li class="tree-empty">Connect and run a vehicle test to identify control units.</li>
+            <li class="tree-empty" data-i18n="ecu_tree_empty">Connect and run a vehicle test to identify control units.</li>
           </ul>
         </aside>
         <div class="panel detail-panel">
@@ -181,7 +183,7 @@
           <div id="ecu-ident" class="ecu-ident hidden"></div>
           <table class="fault-table">
             <thead>
-              <tr><th>Code</th><th>Description</th><th>Status</th></tr>
+              <tr><th data-i18n="th_code">Code</th><th data-i18n="th_description">Description</th><th data-i18n="th_status">Status</th></tr>
             </thead>
             <tbody id="fault-rows">
               <tr><td colspan="3" class="muted" data-i18n="select_ecu">Select a control unit.</td></tr>
@@ -192,42 +194,42 @@
             <div id="beginner-fault-summary-body" style="padding:10px"></div>
           </div>
           <div id="fault-history-callout" class="fault-history-callout hidden">
-            <div class="fault-history-callout-head">⚠ Seen before</div>
+            <div class="fault-history-callout-head" data-i18n="seen_before">⚠ Seen before</div>
             <ul id="fault-history-callout-list" class="fault-history-callout-list"></ul>
           </div>
           <div id="freeze-panel" class="freeze-panel hidden">
-            <div class="freeze-head">Freeze frame <span id="freeze-code"></span></div>
+            <div class="freeze-head"><span data-i18n="freeze_frame">Freeze frame</span> <span id="freeze-code"></span></div>
             <div id="freeze-body" class="freeze-body"></div>
           </div>
           <div id="oracle-panel" class="oracle-panel hidden">
-            <div class="oracle-head">🔮 Community Oracle</div>
+            <div class="oracle-head" data-i18n="oracle_head">🔮 Community Oracle</div>
             <div id="oracle-body" class="oracle-body">
               <span class="muted">Select a control unit with faults to see community insights.</span>
             </div>
           </div>
           <div id="opinion-panel" class="opinion-panel hidden">
-            <div class="opinion-head">👥 Second Opinion</div>
+            <div class="opinion-head" data-i18n="opinion_head">👥 Second Opinion</div>
             <div id="opinion-body" class="opinion-body">
               <span class="muted">Click a DTC row to see dealer, indie, and DIY perspectives.</span>
             </div>
           </div>
           <div id="walkthrough-panel" class="walkthrough-panel hidden">
-            <div class="walkthrough-head">🧭 Guided fault finding <span id="walkthrough-code"></span><span id="walkthrough-verified" class="walkthrough-verified hidden"></span><button id="btn-walk-share" class="btn btn-small walkthrough-share-btn" disabled title="Export the current walkthrough as a self-contained HTML file">Share walkthrough</button><button id="btn-walk-json" class="btn btn-small walkthrough-share-btn" disabled data-i18n="export_json" title="Export the current walkthrough as machine-readable JSON">Export JSON</button></div>
+            <div class="walkthrough-head"><span data-i18n="walkthrough_head">🧭 Guided fault finding</span> <span id="walkthrough-code"></span><span id="walkthrough-verified" class="walkthrough-verified hidden"></span><button id="btn-walk-share" class="btn btn-small walkthrough-share-btn" disabled data-i18n="share_walkthrough" title="Export the current walkthrough as a self-contained HTML file">Share walkthrough</button><button id="btn-walk-json" class="btn btn-small walkthrough-share-btn" disabled data-i18n="export_json" title="Export the current walkthrough as machine-readable JSON">Export JSON</button></div>
             <div id="walkthrough-body" class="walkthrough-body">
               <span class="muted">Click a DTC row to start a guided test plan, where one exists.</span>
             </div>
           </div>
           <div id="obd-pid-panel" class="obd-pid-panel hidden">
             <div class="obd-pid-head">
-              <span>OBD-II mode 01 PIDs supported</span>
-              <button id="btn-obd-pid-scan" class="btn btn-small">Scan OBD-II PIDs</button>
+              <span data-i18n="obd_pid_head">OBD-II mode 01 PIDs supported</span>
+              <button id="btn-obd-pid-scan" class="btn btn-small" data-i18n="scan_obd_pids">Scan OBD-II PIDs</button>
             </div>
             <div id="obd-pid-body" class="obd-pid-body">
               <span class="muted">Select a present control unit and click "Scan OBD-II PIDs" to list which standard OBD-II PIDs it actually answers. Useful diagnostic before opening Parameter Explorer.</span>
             </div>
           </div>
           <div id="schematics-panel" class="schematics-panel hidden">
-            <div class="schematics-head">📐 Related schematics <span id="schematics-code"></span></div>
+            <div class="schematics-head"><span data-i18n="schematics_head">📐 Related schematics</span> <span id="schematics-code"></span></div>
             <div id="schematics-body" class="schematics-body">
               <span class="muted">Click a DTC row to see matching wiring diagrams (CC0).</span>
             </div>
@@ -250,7 +252,7 @@
           </span>
           <label class="chk"><input type="checkbox" id="live-poll" /> <span data-i18n="poll">Poll</span></label>
           <label class="chk" title="Polling interval. 100 ms = busy; 1000 ms = gentle on the bus.">
-            <span class="muted">every</span>
+            <span class="muted" data-i18n="poll_every">every</span>
             <select id="live-poll-rate" class="poll-rate-select" aria-label="Poll rate">
               <option value="100">100 ms</option>
               <option value="250" selected>250 ms</option>
@@ -262,17 +264,17 @@
         </div>
         <div id="gauge-grid" class="gauge-grid"></div>
         <div id="live-peaks" class="live-peaks" hidden>
-          <div class="live-peaks-head">Current peaks</div>
+          <div class="live-peaks-head" data-i18n="current_peaks">Current peaks</div>
           <table class="live-peaks-table">
-            <thead><tr><th>Param</th><th>Peak</th></tr></thead>
+            <thead><tr><th data-i18n="th_param">Param</th><th data-i18n="th_peak">Peak</th></tr></thead>
             <tbody id="live-peaks-body"></tbody>
           </table>
-          <button id="btn-live-peaks-reset" class="btn btn-small" type="button">Reset peaks</button>
+          <button id="btn-live-peaks-reset" class="btn btn-small" type="button" data-i18n="reset_peaks">Reset peaks</button>
         </div>
       </div>
       <div id="live-can-panel" class="panel live-can-panel">
         <div class="panel-head">
-          <span><span data-i18n="live_gauges">Live Gauges</span> <span id="live-can-status" class="live-can-status live-can-off">Off</span></span>
+          <span><span data-i18n="live_gauges">Live Gauges</span> <span id="live-can-status" class="live-can-status live-can-off" data-i18n="live_can_off">Off</span></span>
           <button id="btn-live-can-toggle" class="btn btn-small" type="button" aria-pressed="false" data-i18n="start_can">Start CAN listener</button>
         </div>
         <div class="live-can-gauge-grid">
@@ -304,9 +306,9 @@
           </span>
           <span>
             <button id="btn-log-start" class="btn btn-small btn-primary" data-i18n="start_recording" aria-label="Start logging recording">Start recording</button>
-            <button id="btn-log-bookmark" class="btn btn-small" disabled title="Bookmark the current log time">Bookmark</button>
+            <button id="btn-log-bookmark" class="btn btn-small" disabled title="Bookmark the current log time" data-i18n="bookmark">Bookmark</button>
             <label title="A short label saved with this recording and included in CSV exports">
-              Session tag
+              <span data-i18n="session_tag">Session tag</span>
               <input id="log-session-tag" type="text" maxlength="80" placeholder="e.g. cold start" aria-label="Session tag" />
             </label>
             <button id="btn-log-export" class="btn btn-small" disabled data-i18n="export_csv">Export CSV</button>
@@ -316,12 +318,12 @@
               <span data-i18n="include_units">Include units row</span>
             </label>
             <label title="Choose the separator used in exported CSV files">
-              Delimiter
-              <select id="log-export-delimiter"><option value=",">Comma</option><option value=";">Semicolon</option></select>
+              <span data-i18n="delimiter">Delimiter</span>
+              <select id="log-export-delimiter"><option value="," data-i18n="comma">Comma</option><option value=";" data-i18n="semicolon">Semicolon</option></select>
             </label>
             <label title="Only export channels selected in the Logging panel">
               <input type="checkbox" id="log-export-selected" checked />
-              Selected channels only
+              <span data-i18n="selected_channels_only">Selected channels only</span>
             </label>
             <button id="btn-log-export-png" class="btn btn-small" disabled data-i18n="export_png">Export PNG</button>
             <button id="btn-log-export-svg" class="btn btn-small" disabled data-i18n="export_svg">Export SVG</button>
@@ -343,29 +345,29 @@
         </div>
         <div id="log-restore-banner" class="log-restore-banner hidden">
           <span>Saved session found (<span id="log-restore-time"></span>)</span>
-          <button id="btn-log-restore" class="btn btn-small">Restore</button>
-          <button id="btn-log-restore-dismiss" class="btn btn-small">Dismiss</button>
+          <button id="btn-log-restore" class="btn btn-small" data-i18n="restore">Restore</button>
+          <button id="btn-log-restore-dismiss" class="btn btn-small" data-i18n="dismiss">Dismiss</button>
         </div>
         <div id="log-saved-sessions" class="hidden" style="padding:7px 10px; border-bottom:1px solid var(--border)">
-          <span class="muted">Saved sessions</span>
+          <span class="muted" data-i18n="saved_sessions">Saved sessions</span>
           <ul id="log-saved-session-list" style="display:flex; flex-wrap:wrap; gap:6px; margin:5px 0 0; padding:0; list-style:none"></ul>
         </div>
         <div id="trigger-panel" class="panel" style="padding:8px 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--border);">
-          <span class="muted" style="font-weight:600">Trigger:</span>
+          <span class="muted" style="font-weight:600" data-i18n="trigger_label">Trigger:</span>
           <select id="trigger-channel" title="Channel to watch"></select>
           <select id="trigger-op"><option value=">">></option><option value=">=">≥</option><option value="<"><</option><option value="<=">≤</option><option value="==">==</option></select>
           <input id="trigger-threshold" type="number" placeholder="threshold" style="width:90px" />
-          <label><input type="checkbox" id="trigger-enabled" /> Auto-start on threshold</label>
+          <label><input type="checkbox" id="trigger-enabled" /> <span data-i18n="auto_start_threshold">Auto-start on threshold</span></label>
           <span class="muted">|</span>
           <input id="trigger-dtc" type="text" placeholder="DTC e.g. 2A82 or * for any" style="width:130px" />
-          <label><input type="checkbox" id="trigger-dtc-enabled" /> Auto-start on DTC</label>
+          <label><input type="checkbox" id="trigger-dtc-enabled" /> <span data-i18n="auto_start_dtc">Auto-start on DTC</span></label>
           <span id="trigger-status" class="muted" style="margin-left:auto"></span>
         </div>
         <div id="math-panel" class="panel" style="padding:8px 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--border);">
-          <span class="muted" style="font-weight:600">Math:</span>
+          <span class="muted" style="font-weight:600" data-i18n="math_label">Math:</span>
           <input id="math-label" type="text" placeholder="label e.g. boost" style="width:110px" />
           <input id="math-expr" type="text" placeholder="expr e.g. map - baro" style="width:180px" />
-          <button id="btn-math-add" class="btn btn-small">Add</button>
+          <button id="btn-math-add" class="btn btn-small" data-i18n="add">Add</button>
           <span id="math-list" class="muted"></span>
           <span id="math-status" class="muted" style="margin-left:auto"></span>
         </div>
@@ -385,8 +387,8 @@
               <input type="range" id="log-scrubber" min="0" max="0" step="0.1" value="0" disabled aria-label="Log playback scrubber" />
               <button id="btn-log-step-forward" class="btn btn-small" title="Step forward 1s (→)" aria-label="Step log forward 1 second">→</button>
               <span id="log-time" class="log-time">0:00.0 / 0:00.0</span>
-              <button id="btn-log-clear-markers" class="btn btn-small" disabled>Clear bookmarks</button>
-              <button id="btn-log-clear-session" class="btn btn-small">Clear session</button>
+              <button id="btn-log-clear-markers" class="btn btn-small" disabled data-i18n="clear_bookmarks">Clear bookmarks</button>
+              <button id="btn-log-clear-session" class="btn btn-small" data-i18n="clear_session">Clear session</button>
             </div>
             <div class="log-markers" id="log-markers">
               <div class="log-markers-head">Drive annotations <span class="muted">(double-click chart or use Bookmark)</span></div>
@@ -423,20 +425,20 @@
           <p class="muted">Connect and click "Read vehicle" to read VIN, decode it, and read mileage.</p>
         </div>
         <div class="panel garage-panel" style="margin-top:12px">
-          <div class="panel-head"><span>My Garage</span><span><button id="garage-add-current" class="btn btn-small" disabled>Add current vehicle</button></span></div>
+          <div class="panel-head"><span data-i18n="my_garage">My Garage</span><span><button id="garage-add-current" class="btn btn-small" disabled data-i18n="add_current_vehicle">Add current vehicle</button></span></div>
           <div class="garage-create"><input id="garage-manual-label" type="text" maxlength="80" placeholder="Add a vehicle without a VIN" aria-label="Vehicle name"><button id="garage-add-manual" class="btn btn-small">Add</button></div>
           <p id="garage-status" class="muted" role="status" aria-live="polite"></p>
           <div id="garage-list" class="garage-list" role="list" aria-label="Vehicles in my garage"><p class="muted">Add a vehicle after reading its VIN, or create a manual record.</p></div>
         </div>
         <div class="panel case-panel" style="margin-top:12px">
-          <div class="panel-head"><span>Diagnostic cases</span><span><button id="case-remove" class="btn btn-small btn-danger" type="button" disabled>Delete case</button></span></div>
+          <div class="panel-head"><span data-i18n="diagnostic_cases">Diagnostic cases</span><span><button id="case-remove" class="btn btn-small btn-danger" type="button" disabled data-i18n="delete_case">Delete case</button></span></div>
           <p class="case-hint muted">Keep notes, fault reads, guided checks, and session summaries together on this device. Saving does not reconnect to the vehicle or upload data.</p>
-          <div class="case-create"><input id="case-title" type="text" maxlength="120" placeholder="New investigation name" aria-label="New diagnostic case name"><button id="case-create" class="btn btn-small" type="button">New case</button></div>
-          <div class="case-select-row"><label for="case-select">Open case</label><select id="case-select" disabled><option>Select a Garage vehicle first</option></select></div>
-          <label class="case-notes-label" for="case-notes">Investigation notes</label>
+          <div class="case-create"><input id="case-title" type="text" maxlength="120" placeholder="New investigation name" aria-label="New diagnostic case name"><button id="case-create" class="btn btn-small" type="button" data-i18n="new_case">New case</button></div>
+          <div class="case-select-row"><label for="case-select" data-i18n="open_case">Open case</label><select id="case-select" disabled><option>Select a Garage vehicle first</option></select></div>
+          <label class="case-notes-label" for="case-notes" data-i18n="investigation_notes">Investigation notes</label>
           <textarea id="case-notes" maxlength="10000" rows="4" placeholder="Symptoms, measurements, parts, and next steps" disabled></textarea>
           <div class="case-actions">
-            <button id="case-save-notes" class="btn btn-small" type="button" disabled>Save notes</button>
+            <button id="case-save-notes" class="btn btn-small" type="button" disabled data-i18n="save_notes">Save notes</button>
             <button class="btn btn-small" type="button" data-case-evidence="faults" disabled>Save current faults</button>
             <button class="btn btn-small" type="button" data-case-evidence="check" disabled>Save guided check</button>
             <button class="btn btn-small" type="button" data-case-evidence="snapshot" disabled>Save session summary</button>
@@ -445,16 +447,16 @@
           <div id="case-list" class="case-list" role="list" aria-label="Evidence saved in the open diagnostic case"></div>
         </div>
         <div class="panel repair-check-panel" style="margin-top:12px">
-          <div class="panel-head"><span>Repair verification</span><span><button id="repair-capture-baseline" class="btn btn-small" disabled>Capture baseline</button><button id="repair-capture-followup" class="btn btn-small" disabled>Capture follow-up</button></span></div>
+          <div class="panel-head"><span data-i18n="repair_verification">Repair verification</span><span><button id="repair-capture-baseline" class="btn btn-small" disabled data-i18n="capture_baseline">Capture baseline</button><button id="repair-capture-followup" class="btn btn-small" disabled data-i18n="capture_followup">Capture follow-up</button></span></div>
           <div class="repair-check-create"><input id="repair-note" type="text" maxlength="300" placeholder="What repair or change are you checking?" aria-label="Repair note"></div>
           <div id="repair-check-status" class="muted" role="status" aria-live="polite">Read vehicle fault memory to capture a repair comparison.</div>
           <div id="repair-check-list" class="repair-check-list" role="list" aria-label="Saved repair checks"></div>
         </div>
         <div class="panel backup-panel" id="backup-panel" style="margin-top:12px">
-          <div class="panel-head"><span>Workspace backup</span><span class="muted">Local records only</span></div>
+          <div class="panel-head"><span data-i18n="workspace_backup">Workspace backup</span><span class="muted">Local records only</span></div>
           <p class="case-hint muted">Export the records this installation builds up — Garage vehicles, diagnostic cases, repair evidence, service history, investigation data and installed plugins — into one versioned JSON file. Exported log files and device-local connection preferences are not included.</p>
           <div class="backup-actions">
-            <button id="backup-export" class="btn btn-small btn-primary" type="button">Export backup</button>
+            <button id="backup-export" class="btn btn-small btn-primary" type="button" data-i18n="export_backup">Export backup</button>
             <label class="backup-include"><input type="checkbox" id="backup-include-sessions"> Include saved log sessions</label>
             <label class="backup-include"><input type="checkbox" id="backup-include-prefs"> Include workspace.json preferences</label>
             <button id="backup-choose" class="btn btn-small" type="button">Choose backup to restore…</button>
@@ -477,14 +479,14 @@
             <p class="muted">Enter a few current readings and a rough driving profile to predict when each item will be due. Optionally save snapshots over time so the estimate learns your real wear rate.</p>
             <div id="cbs-inputs" class="cbs-inputs"></div>
             <div class="cbs-actions">
-              <label for="cbs-driving">Driving profile</label>
+              <label for="cbs-driving" data-i18n="driving_profile">Driving profile</label>
               <select id="cbs-driving">
                 <option value="mixed">Mixed</option>
                 <option value="city">Mostly city</option>
                 <option value="highway">Mostly highway</option>
                 <option value="aggressive">Aggressive</option>
               </select>
-              <button id="cbs-update" class="btn btn-small" type="button">Update prediction</button>
+              <button id="cbs-update" class="btn btn-small" type="button" data-i18n="update_prediction">Update prediction</button>
               <button id="cbs-snapshot" class="btn btn-small" type="button">Save current readings as a snapshot</button>
             </div>
             <div id="cbs-results" class="cbs-results"></div>
@@ -492,8 +494,8 @@
         </div>
         <section id="service-bay-summary" class="panel" aria-labelledby="service-bay-heading" style="margin-top:12px">
           <div class="panel-head">
-            <span id="service-bay-heading">Service-bay interpretation (read-only)</span>
-            <button id="service-bay-refresh" class="btn btn-small" type="button">Refresh summary</button>
+            <span id="service-bay-heading" data-i18n="service_bay_heading">Service-bay interpretation (read-only)</span>
+            <button id="service-bay-refresh" class="btn btn-small" type="button" data-i18n="refresh_summary">Refresh summary</button>
           </div>
           <div id="service-bay-body" class="service-bay-body" aria-live="polite">
             <p class="muted">Correlates CBS maintenance predictions, recurring DTC history, and freeze-frame context without writing to any ECU.</p>
@@ -506,7 +508,7 @@
     <section id="view-explorer" class="view">
       <div class="split">
         <aside class="panel tree-panel">
-          <div class="panel-head"><span>Probe</span></div>
+          <div class="panel-head"><span data-i18n="probe">Probe</span></div>
           <div class="explorer-form">
             <label>ECU
               <select id="exp-address"></select>
@@ -525,7 +527,7 @@
                 <input type="text" id="exp-end" value="FF" size="5" />
               </span>
             </label>
-            <button id="btn-probe" class="btn btn-primary">Scan range</button>
+            <button id="btn-probe" class="btn btn-primary" data-i18n="scan_range">Scan range</button>
             <p class="explorer-hint">
               Scans which identifiers the module answers. Click a result to
               watch it live — changing bytes are highlighted, so you can rev
@@ -536,17 +538,17 @@
         </aside>
         <div class="panel detail-panel">
           <div class="panel-head">
-            <span id="exp-watch-title">Watch</span>
+            <span id="exp-watch-title" data-i18n="watch">Watch</span>
             <span>
-              <button id="btn-map-freeze" class="btn btn-small">Map freeze frame</button>
-              <label class="chk"><input type="checkbox" id="exp-watch-poll" /> Poll</label>
+              <button id="btn-map-freeze" class="btn btn-small" data-i18n="map_freeze_frame">Map freeze frame</button>
+              <label class="chk"><input type="checkbox" id="exp-watch-poll" /> <span data-i18n="poll">Poll</span></label>
             </span>
           </div>
           <div id="exp-watch-bytes" class="watch-bytes">
             <span class="muted">Scan a range, then select an identifier to watch.</span>
           </div>
           <div id="exp-add-panel" class="exp-add-panel hidden">
-            <div class="exp-add-head">Add to profile</div>
+            <div class="exp-add-head" data-i18n="add_to_profile">Add to profile</div>
             <div class="exp-add-form">
               <label>Profile
                 <select id="exp-add-profile"></select>
@@ -584,7 +586,7 @@
           <div id="schema-builder" class="schema-builder hidden">
             <div class="schema-head">
               <span>Freeze-frame schema builder</span>
-              <button id="btn-schema-close" class="btn btn-small">Close</button>
+              <button id="btn-schema-close" class="btn btn-small" data-i18n="close">Close</button>
             </div>
             <div class="schema-row">
               <label>ECU address
@@ -615,25 +617,25 @@
         <div class="diag-left">
           <div class="panel">
             <div class="panel-head">
-              <span>Connection self-test</span>
-              <button id="btn-selftest" class="btn btn-small btn-primary">Run test</button>
+              <span data-i18n="connection_selftest">Connection self-test</span>
+              <button id="btn-selftest" class="btn btn-small btn-primary" data-i18n="run_test">Run test</button>
             </div>
             <div id="selftest-body" class="selftest-body">
               <p class="muted">Connect, then run the self-test to check the adapter, the DME, and round-trip latency.</p>
             </div>
           </div>
           <div class="panel">
-            <div class="panel-head"><span>Loaded community data</span></div>
+            <div class="panel-head"><span data-i18n="loaded_community_data">Loaded community data</span></div>
             <div id="community-body" class="community-body">
               <p class="muted">Loading…</p>
             </div>
           </div>
           <div class="panel">
-            <div class="panel-head"><span>Share profiles</span></div>
+            <div class="panel-head"><span data-i18n="share_profiles">Share profiles</span></div>
             <div class="share-body">
               <div class="share-row">
                 <select id="share-profile"></select>
-                <button id="btn-export-profile" class="btn btn-small btn-primary">Export .toml</button>
+                <button id="btn-export-profile" class="btn btn-small btn-primary" data-i18n="export_toml">Export .toml</button>
               </div>
               <p class="share-hint muted">Exports the selected profile as a TOML
                 file you can send to others or attach to a pull request.</p>
@@ -641,32 +643,32 @@
                 <label class="share-label">Import a profile someone shared:</label>
                 <input type="file" id="import-file" accept=".toml,text/plain" />
                 <textarea id="import-text" placeholder="…or paste profile TOML here"></textarea>
-                <button id="btn-import-profile" class="btn btn-small">Import</button>
+                <button id="btn-import-profile" class="btn btn-small" data-i18n="import">Import</button>
               </div>
             </div>
           </div>
           <div class="panel">
-            <div class="panel-head"><span>Session snapshot</span></div>
+            <div class="panel-head"><span data-i18n="session_snapshot">Session snapshot</span></div>
             <div class="share-body">
               <p class="share-hint muted">Export a full diagnostic snapshot (modules,
                 DTCs, freeze frames, vehicle info, traffic log) as JSON. Load a
                 snapshot someone sent you for offline review.</p>
               <div class="share-row">
                 <input type="file" id="session-load-file" accept=".json,application/json" class="hidden" />
-                <button id="btn-session-load" class="btn btn-small btn-primary">Load snapshot</button>
+                <button id="btn-session-load" class="btn btn-small btn-primary" data-i18n="load_snapshot">Load snapshot</button>
               </div>
             </div>
           </div>
         </div>
         <div class="panel diag-traffic">
           <div class="panel-head">
-            <span>Traffic log</span>
+            <span data-i18n="traffic_log">Traffic log</span>
             <span>
-              <button id="btn-traffic-refresh" class="btn btn-small">Refresh</button>
-              <label class="chk"><input type="checkbox" id="traffic-auto" /> Auto</label>
-              <button id="btn-traffic-export" class="btn btn-small">Export</button>
-              <button id="btn-traffic-replay-export" class="btn btn-small" type="button" title="Export VIN-redacted ReplayBundle JSON">Replay JSON</button>
-              <button id="btn-traffic-clear" class="btn btn-small btn-danger">Clear</button>
+              <button id="btn-traffic-refresh" class="btn btn-small" data-i18n="refresh">Refresh</button>
+              <label class="chk"><input type="checkbox" id="traffic-auto" /> <span data-i18n="auto">Auto</span></label>
+              <button id="btn-traffic-export" class="btn btn-small" data-i18n="export">Export</button>
+              <button id="btn-traffic-replay-export" class="btn btn-small" type="button" title="Export VIN-redacted ReplayBundle JSON" data-i18n="replay_json">Replay JSON</button>
+              <button id="btn-traffic-clear" class="btn btn-small btn-danger" data-i18n="clear">Clear</button>
             </span>
           </div>
           <div class="traffic-wrap">
@@ -823,7 +825,7 @@
            that is open. Nothing in it talks to the car, so it stays useful
            with the adapter unplugged — which is when an owner actually reads
            a service history or compares community advice. -->
-      <h3 class="v4-panels">Fleet &amp; records</h3>
+      <h3 class="v4-panels" data-i18n="fleet_records">Fleet &amp; records</h3>
       <div class="v3-panels v4-panels">
 
         <div class="panel">
@@ -921,7 +923,7 @@
     <!-- ============ SERVICE FUNCTIONS ============ -->
     <section id="view-service" class="view">
       <div class="panel">
-        <div class="panel-head"><span>Session &amp; security</span></div>
+        <div class="panel-head"><span data-i18n="session_security">Session &amp; security</span></div>
         <div class="session-bar">
           <label>Module
             <select id="sec-address"></select>
@@ -933,9 +935,9 @@
               <option value="2">Programming (02)</option>
             </select>
           </label>
-          <button id="btn-set-session" class="btn btn-small">Set session</button>
-          <button id="btn-unlock" class="btn btn-small">Security access (unlock)</button>
-          <span id="sec-status" class="sec-status">Locked</span>
+          <button id="btn-set-session" class="btn btn-small" data-i18n="set_session">Set session</button>
+          <button id="btn-unlock" class="btn btn-small" data-i18n="security_unlock">Security access (unlock)</button>
+          <span id="sec-status" class="sec-status" data-i18n="locked">Locked</span>
           <span id="sec-message" class="sec-message"></span>
         </div>
         <p class="session-hint muted">
@@ -972,7 +974,7 @@
         </p>
       </div>
       <div class="panel">
-        <div class="panel-head"><span>Service functions</span></div>
+        <div class="panel-head"><span data-i18n="service_functions_head">Service functions</span></div>
         <div id="service-list" class="service-list"></div>
         <p class="session-hint muted" style="padding: 0 14px 10px;">
           Entries tagged <strong>UNVERIFIED</strong> use routine IDs that
@@ -987,12 +989,12 @@
     <section id="view-snapshots" class="view">
       <div class="panel">
         <div class="panel-head">
-          <span>Snapshot library</span>
+          <span data-i18n="snapshot_library">Snapshot library</span>
           <span>
             <input type="file" id="snapshot-load-file" accept=".json,application/json" class="hidden" />
-            <button id="btn-snapshot-load-file" class="btn btn-small btn-primary">Load from file</button>
-            <button id="btn-snapshot-refresh" class="btn btn-small">Refresh</button>
-            <button id="btn-story-from-snapshot" class="btn btn-small" disabled>Generate Story</button>
+            <button id="btn-snapshot-load-file" class="btn btn-small btn-primary" data-i18n="load_from_file">Load from file</button>
+            <button id="btn-snapshot-refresh" class="btn btn-small" data-i18n="refresh">Refresh</button>
+            <button id="btn-story-from-snapshot" class="btn btn-small" disabled data-i18n="generate_story">Generate Story</button>
           </span>
         </div>
         <div id="snapshot-list" class="snapshot-list" role="list" aria-label="Snapshot library">
@@ -1001,13 +1003,13 @@
       </div>
 
       <div class="panel" style="margin-top:12px">
-        <div class="panel-head"><span>Compare two snapshots</span></div>
+        <div class="panel-head"><span data-i18n="compare_two_snapshots">Compare two snapshots</span></div>
         <p class="share-hint muted">Use library cards below (Left/Right buttons) or file inputs. Differences in freeze-frame/walk highlighted.</p>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px">
           <label style="font-size:12px">Left <input type="file" id="cmp-left" accept=".json,application/json" aria-label="Left snapshot file" /></label>
           <label style="font-size:12px">Right <input type="file" id="cmp-right" accept=".json,application/json" aria-label="Right snapshot file" /></label>
-          <button id="btn-cmp-run" class="btn btn-small btn-primary" aria-label="Run snapshot comparison">Compare</button>
-          <button id="btn-cmp-clear" class="btn btn-small">Clear</button>
+          <button id="btn-cmp-run" class="btn btn-small btn-primary" aria-label="Run snapshot comparison" data-i18n="compare">Compare</button>
+          <button id="btn-cmp-clear" class="btn btn-small" data-i18n="clear">Clear</button>
         </div>
         <div id="cmp-result" style="font-size:13px" role="region" aria-label="Comparison results"></div>
       </div>
@@ -1016,7 +1018,7 @@
 
   <footer class="statusbar">
     <span id="status-conn" class="status-dot off"></span>
-    <span id="status-text">Disconnected</span>
+    <span id="status-text" data-i18n="status_disconnected">Disconnected</span>
     <span class="status-right" id="status-log"></span>
   </footer>
 
@@ -1049,10 +1051,10 @@
         <p id="app-update-status" class="muted">Updates install automatically while no vehicle is connected.</p>
         <progress id="app-update-progress" max="100" value="0" style="display:none;width:100%"></progress>
         <p><a id="app-update-notes" href="#" target="_blank" rel="noopener noreferrer" style="display:none">Release notes for this update</a></p>
-        <p><button id="app-update-check" class="btn btn-small" type="button">Check for updates</button></p>
+        <p><button id="app-update-check" class="btn btn-small" type="button" data-i18n="check_updates">Check for updates</button></p>
       </div>
       <div class="modal-actions">
-        <button id="modal-accept" class="btn btn-primary">I understand</button>
+        <button id="modal-accept" class="btn btn-primary" data-i18n="modal_accept">I understand</button>
       </div>
     </div>
   </div>
@@ -1110,7 +1112,7 @@
           <select id="log-diff-source-a"></select>
           <label for="log-diff-source-b">Source B:</label>
           <select id="log-diff-source-b"></select>
-          <button id="log-diff-recompute" class="btn btn-small">Recompute</button>
+          <button id="log-diff-recompute" class="btn btn-small" data-i18n="recompute">Recompute</button>
         </div>
         <div class="log-diff-table-wrap">
           <table class="log-diff-table" aria-label="Per-channel stats comparison between two log sessions">
@@ -1254,21 +1256,21 @@
   <div id="shell-palette" class="shell-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shell-palette-title">
     <div class="shell-dialog">
       <div class="shell-dialog-head">
-        <h2 id="shell-palette-title" class="shell-dialog-title">Command palette</h2>
-        <button id="shell-palette-close" class="btn btn-small shell-dialog-close" type="button" aria-label="Close the command palette">Close</button>
+        <h2 id="shell-palette-title" class="shell-dialog-title" data-i18n="palette_title">Command palette</h2>
+        <button id="shell-palette-close" class="btn btn-small shell-dialog-close" type="button" aria-label="Close the command palette" data-i18n="close">Close</button>
       </div>
-      <label class="shell-field" for="shell-palette-input">Search views and actions</label>
-      <input id="shell-palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="fault · log · backup · plugin…" />
+      <label class="shell-field" for="shell-palette-input" data-i18n="palette_search_label">Search views and actions</label>
+      <input id="shell-palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="fault · log · backup · plugin…" data-i18n-placeholder="palette_placeholder" />
       <ul id="shell-palette-results" class="shell-results" role="listbox" aria-label="Command results"></ul>
-      <p class="shell-dialog-foot">Enter runs the highlighted command · Esc closes</p>
+      <p class="shell-dialog-foot" data-i18n="palette_foot">Enter runs the highlighted command · Esc closes</p>
     </div>
   </div>
 
   <div id="shell-shortcuts" class="shell-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shell-shortcuts-title">
     <div class="shell-dialog">
       <div class="shell-dialog-head">
-        <h2 id="shell-shortcuts-title" class="shell-dialog-title">Keyboard shortcuts</h2>
-        <button id="shell-shortcuts-close" class="btn btn-small shell-dialog-close" type="button" aria-label="Close the shortcut reference">Close</button>
+        <h2 id="shell-shortcuts-title" class="shell-dialog-title" data-i18n="shortcuts_title">Keyboard shortcuts</h2>
+        <button id="shell-shortcuts-close" class="btn btn-small shell-dialog-close" type="button" aria-label="Close the shortcut reference" data-i18n="close">Close</button>
       </div>
       <ul id="shell-shortcuts-list" class="shell-shortcuts"></ul>
     </div>
