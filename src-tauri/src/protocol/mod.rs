@@ -127,9 +127,47 @@ fn dtc_status_text(status: u8) -> String {
     parts.join(", ")
 }
 
+/// UDS reportDTCByStatusMask: failed, pending or confirmed. Asking for
+/// every status also selects untested monitors and can exceed the ECU's
+/// response limit. The third header byte is an availability mask, not a count.
+fn parse_uds_faults(response: &[u8]) -> PResult<Vec<Dtc>> {
+    let [0x59, 0x02, available, records @ ..] = response else {
+        return Err("Unexpected UDS fault response".into());
+    };
+    if records.len() % 4 != 0 {
+        return Err("Incomplete UDS fault record".into());
+    }
+    if available & 0x0D == 0 {
+        return Err("ECU supports none of the requested DTC status bits".into());
+    }
+    let mut faults = Vec::new();
+    for record in records.chunks_exact(4) {
+        let code = format!("{:02X}{:02X}{:02X}", record[0], record[1], record[2]);
+        let status = record[3];
+        let flags = [
+            "test failed", "failed this cycle", "pending", "confirmed",
+            "not tested since clear", "failed since clear",
+            "not tested this cycle", "warning requested",
+        ];
+        let status_text = flags.iter().enumerate()
+            .filter_map(|(i, label)| (status & available & (1 << i) != 0).then_some(*label))
+            .collect::<Vec<_>>().join(", ");
+        faults.push(Dtc { text: crate::data::dtc::lookup(&code), code, status, status_text });
+    }
+    Ok(faults)
+}
+
 /// Read stored faults. KWP: 18 02 FF FF -> 58 n [hi lo status]*
 pub fn read_dtcs(t: &mut dyn Transport, target: u8) -> PResult<Vec<Dtc>> {
-    let resp = service(t, target, &[0x18, 0x02, 0xFF, 0xFF])?;
+    let resp = match service(t, target, &[0x18, 0x02, 0xFF, 0xFF]) {
+        // Only an explicit rejection of this service selects UDS. Preserve
+        // legacy replies, timeouts, access errors and other negative responses.
+        Err(e) if nrc_from_error(&e) == Some((0x18, 0x11)) => {
+            let response = service(t, target, &[0x19, 0x02, 0x0D])?;
+            return parse_uds_faults(&response);
+        }
+        result => result?,
+    };
     if resp.first() != Some(&0x58) || resp.len() < 2 {
         return Err(format!("Unexpected DTC response: {:02X?}", resp));
     }
@@ -371,22 +409,61 @@ mod tests {
     /// real ECU.
     struct ScriptedTransport {
         script: VecDeque<Vec<u8>>,
+        requests: Vec<Vec<u8>>,
     }
     impl ScriptedTransport {
         fn new(responses: Vec<Vec<u8>>) -> Self {
             Self {
                 script: responses.into(),
+                requests: Vec::new(),
             }
         }
     }
     impl Transport for ScriptedTransport {
         fn name(&self) -> &'static str { "scripted" }
         fn request(&mut self, _target: u8, _payload: &[u8]) -> Result<Vec<u8>, TransportError> {
+            self.requests.push(_payload.to_vec());
             self.script
                 .pop_front()
                 .ok_or_else(|| TransportError::BadFrame("script exhausted".into()))
         }
         fn disconnect(&mut self) {}
+    }
+
+    #[test]
+    fn unsupported_kwp_retries_uds_and_preserves_three_byte_codes() {
+        let mut t = ScriptedTransport::new(vec![
+            vec![0x7F, 0x18, 0x11],
+            vec![0x59, 0x02, 0xFF, 3, 0, 0x20, 0x0F, 0xAB, 0, 1, 0x6D],
+        ]);
+        let faults = read_dtcs(&mut t, 0x40).unwrap();
+        assert_eq!(t.requests, [vec![0x18, 2, 255, 255], vec![0x19, 2, 0x0D]]);
+        assert_eq!(faults.len(), 2);
+        assert_eq!(faults[0].code, "030020");
+        assert_eq!(faults[1].code, "AB0001");
+        assert_eq!(faults[1].status, 0x6D);
+        assert!(faults[1].status_text.contains("not tested this cycle"));
+        assert!(!faults[1].status_text.contains("current"));
+    }
+
+    #[test]
+    fn legacy_faults_and_other_errors_do_not_retry() {
+        let mut t = ScriptedTransport::new(vec![vec![0x58, 1, 0x2A, 0x82, 8]]);
+        assert_eq!(read_dtcs(&mut t, 0x12).unwrap()[0].code, "2A82");
+        assert_eq!(t.requests.len(), 1);
+        for replies in [vec![], vec![vec![0x7F, 0x18, 0x33]], vec![vec![0x7F, 0x22, 0x11]]] {
+            let mut t = ScriptedTransport::new(replies);
+            assert!(read_dtcs(&mut t, 0x40).is_err());
+            assert_eq!(t.requests.len(), 1);
+        }
+    }
+
+    #[test]
+    fn uds_fault_headers_and_lengths_are_checked() {
+        assert!(parse_uds_faults(&[0x59, 2, 0x4F]).unwrap().is_empty());
+        assert!(parse_uds_faults(&[0x59, 2, 0]).is_err());
+        assert!(parse_uds_faults(&[0x59, 1, 0xFF]).is_err());
+        assert!(parse_uds_faults(&[0x59, 2, 0xFF, 1, 2, 3]).is_err());
     }
 
     fn obd_resp(pid: u8, data: &[u8]) -> Vec<u8> {
