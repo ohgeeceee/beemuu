@@ -196,6 +196,51 @@ function renderServiceBaySummary(container, summary) {
   }
 }
 
+function correlateFreezeFrames(currentFaults = [], previousFaults = []) {
+  const prevMap = new Map();
+  for (const f of Array.isArray(previousFaults) ? previousFaults : []) {
+    if (f && f.code) prevMap.set(String(f.code).toUpperCase(), f);
+  }
+  return (Array.isArray(currentFaults) ? currentFaults : []).map((cur) => {
+    const code = String((cur && cur.code) || "").toUpperCase();
+    const prev = prevMap.get(code) || null;
+    const curPairs = normalizeFreezePairs(cur && (cur.freezeFrame || cur.freeze_frame));
+    const prevPairs = prev ? normalizeFreezePairs(prev.freezeFrame || prev.freeze_frame) : [];
+    const prevByLabel = new Map(prevPairs.map((p) => [p.label, p.value]));
+    const deltas = [];
+    for (const pair of curPairs) {
+      if (prevByLabel.has(pair.label)) {
+        const before = prevByLabel.get(pair.label);
+        if (before !== pair.value) {
+          deltas.push({ label: pair.label, before, after: pair.value });
+        }
+      }
+    }
+    return {
+      code,
+      status: prev ? "persistent" : "new",
+      deltas,
+    };
+  });
+}
+
+function formatServiceBayText(summary) {
+  if (!summary) return "";
+  const lines = [`Service-Bay Interpretation (${summary.attentionLevel || "unknown"}, read-only)`];
+  for (const m of summary.maintenance || []) {
+    const detail = m.remaining_km != null ? `${m.remaining_km} km` : (m.remaining_months != null ? `${m.remaining_months} mo` : "n/a");
+    lines.push(`- [${m.status}] ${m.label}: ${detail}`);
+  }
+  for (const f of summary.faults || []) {
+    const ff = (f.freezeFrame || []).map((p) => `${p.label}=${p.value}`).join(", ");
+    lines.push(`- ${f.code}${f.text ? `: ${f.text}` : ""}${ff ? ` (${ff})` : ""}`);
+  }
+  if (Array.isArray(summary.limitations) && summary.limitations.length) {
+    lines.push(`Notes: ${summary.limitations.join(" ")}`);
+  }
+  return lines.join("\n");
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     DUE_SOON_KM,
@@ -203,6 +248,8 @@ if (typeof module !== "undefined" && module.exports) {
     classifyMaintenanceItem,
     buildServiceBaySummary,
     renderServiceBaySummary,
+    correlateFreezeFrames,
+    formatServiceBayText,
   };
 }
 if (typeof window !== "undefined") {
@@ -210,5 +257,7 @@ if (typeof window !== "undefined") {
     classifyMaintenanceItem,
     buildServiceBaySummary,
     renderServiceBaySummary,
+    correlateFreezeFrames,
+    formatServiceBayText,
   };
 }

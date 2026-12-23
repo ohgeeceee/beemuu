@@ -55,3 +55,25 @@ test("buildServiceBaySummary reports insufficient_data when no CBS or DTC inputs
   assert.equal(summary.faults.length, 0);
   assert.ok(summary.limitations.length >= 2);
 });
+
+test("correlateFreezeFrames detects persistent faults and sensor drift across scans", () => {
+  const { correlateFreezeFrames, formatServiceBayText } = require("./service_bay_view.js");
+  const corr = correlateFreezeFrames(
+    [
+      { code: "P0300", freezeFrame: [{ label: "RPM", value: "750" }, { label: "Coolant", value: "92 C" }] },
+      { code: "P0171", freezeFrame: [] },
+    ],
+    [
+      { code: "P0300", freezeFrame: [{ label: "RPM", value: "750" }, { label: "Coolant", value: "45 C" }] },
+    ]
+  );
+
+  assert.equal(corr[0].code, "P0300");
+  assert.equal(corr[0].status, "persistent");
+  assert.deepEqual(corr[0].deltas, [{ label: "Coolant", before: "45 C", after: "92 C" }]);
+  assert.equal(corr[1].status, "new");
+
+  const text = formatServiceBayText(buildServiceBaySummary({ dtcs: [{ code: "P0300", text: "Misfire" }] }));
+  assert.match(text, /read-only/);
+  assert.match(text, /P0300/);
+});

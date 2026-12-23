@@ -5177,31 +5177,38 @@ $("snapshot-load-file").addEventListener("change", async (e) => {
   reader.readAsText(file);
 });
 
-if ($("service-bay-refresh") && window.BeemuuServiceBay) {
-  $("service-bay-refresh").addEventListener("click", () => {
-    const body = $("service-bay-body");
-    if (!body) return;
-    let cbsItems = [];
-    try {
-      const raw = localStorage.getItem("beeemuu.cbs.v1");
-      if (raw && window.CbsPredict && typeof window.CbsPredict.predictAll === "function") {
-        const parsed = JSON.parse(raw);
-        cbsItems = window.CbsPredict.predictAll(
-          parsed.values || {},
-          parsed.snapshots || [],
-          parsed.driving || "mixed"
-        ) || [];
-      }
-    } catch (_) {}
-    const dtcs = Array.isArray(lastDtcs) ? lastDtcs : [];
-    const recurringCallouts = Array.isArray(lastRecurringCallouts) ? lastRecurringCallouts : [];
-    const summary = window.BeemuuServiceBay.buildServiceBaySummary({
-      cbsItems,
-      dtcs,
-      recurringCallouts,
-    });
-    window.BeemuuServiceBay.renderServiceBaySummary(body, summary);
+function refreshServiceBaySummary() {
+  const body = $("service-bay-body");
+  if (!body || !window.BeemuuServiceBay) return;
+  let cbsItems = [];
+  try {
+    const raw = localStorage.getItem("beeemuu.cbs.v1");
+    if (raw && window.CbsPredict && typeof window.CbsPredict.predictAll === "function") {
+      const parsed = JSON.parse(raw);
+      cbsItems = window.CbsPredict.predictAll(
+        parsed.values || {},
+        parsed.snapshots || [],
+        parsed.driving || "mixed"
+      ) || [];
+    }
+  } catch (_) {}
+  const dtcs = Array.isArray(lastDtcs) ? lastDtcs : [];
+  const recurringCallouts = Array.isArray(lastRecurringCallouts) ? lastRecurringCallouts : [];
+  const summary = window.BeemuuServiceBay.buildServiceBaySummary({
+    cbsItems,
+    dtcs,
+    recurringCallouts,
+    modules,
+    address: selectedAddress,
   });
+  window.BeemuuServiceBay.renderServiceBaySummary(body, summary);
+}
+
+if ($("service-bay-refresh") && window.BeemuuServiceBay) {
+  $("service-bay-refresh").addEventListener("click", refreshServiceBaySummary);
+  window.addEventListener("beemuu:fault-read", refreshServiceBaySummary);
+  if ($("cbs-update")) $("cbs-update").addEventListener("click", refreshServiceBaySummary);
+  if ($("cbs-snapshot")) $("cbs-snapshot").addEventListener("click", refreshServiceBaySummary);
 }
 
 async function refreshReplayInspector() {
