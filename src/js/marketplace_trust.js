@@ -209,6 +209,25 @@
       });
     }
 
+    const beforeKey = String(current.authorKey || (current.authorSig && current.authorSig.keyId) || "").trim();
+    const nextKey = String(candidate.authorKey || (candidate.authorSig && candidate.authorSig.keyId) || "").trim();
+    if (beforeKey && nextKey && beforeKey !== nextKey) {
+      changes.push({
+        kind: "author-key-changed",
+        review: true,
+        from: beforeKey,
+        to: nextKey,
+        message: `Pinned author key changed (${beforeKey} → ${nextKey}). Confirm this key rotation with the author.`,
+      });
+    } else if (beforeKey && !nextKey) {
+      changes.push({
+        kind: "author-key-dropped",
+        review: true,
+        from: beforeKey,
+        message: `Previously pinned author key (${beforeKey}) is missing on this update.`,
+      });
+    }
+
     const requiresReview = changes.some(change => change.review);
     return {
       status: order > 0 ? "update" : order < 0 ? "downgrade" : "repackaged",
