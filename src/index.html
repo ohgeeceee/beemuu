@@ -26,6 +26,7 @@
         <option value="sim" data-i18n="sim">Simulator (virtual E90)</option>
         <option value="kdcan" data-i18n="kdcan">K+DCAN cable</option>
         <option value="enet" data-i18n="enet">ENET cable</option>
+        <option value="replay">Replay file (offline)</option>
       </select>
       <button id="btn-conn-adv" class="btn btn-small" type="button" aria-expanded="false" title="Show cable/port options" data-i18n="connection">⚙ Connection</button>
       <select id="lang-select" class="app-mode" aria-label="Language" title="Language / Sprache / Langue">
@@ -46,6 +47,11 @@
         <button id="btn-enet-discover" class="btn btn-small" type="button" title="DoIP broadcast discovery (UDP 13400)" data-i18n="discover">Discover</button>
         <select id="enet-discovered" class="hidden" title="Discovered vehicles — pick one to fill the address"></select>
       </span>
+      <span id="conn-replay-opts" class="conn-opts hidden">
+        <button id="btn-replay-load" class="btn btn-small" type="button">Load replay…</button>
+        <input type="file" id="replay-file-input" class="hidden" accept=".json,application/json" aria-label="Replay JSON file" />
+        <span id="replay-file-label" class="muted">No file loaded</span>
+      </span>
       <button id="btn-check-adapter" class="btn btn-small" type="button" title="Check adapter health without opening a diagnostic session">Check Adapter</button>
       <button id="btn-connect" class="btn btn-primary" data-i18n="connect">Connect</button>
       <select id="app-mode" class="app-mode" aria-label="App mode" title="Show more or fewer features">
@@ -59,6 +65,12 @@
   </header>
   <div id="probe-result" class="conn-banner hidden" role="status" aria-live="polite"></div>
   <div id="reconnect-banner" class="conn-banner warn hidden" role="status" aria-live="polite"></div>
+  <div id="replay-controls" class="conn-banner hidden" role="region" aria-label="Replay inspector">
+    <span id="replay-step-text">Replay: no active session</span>
+    <button id="replay-prev" class="btn btn-small" type="button">Prev</button>
+    <button id="replay-next" class="btn btn-small" type="button">Next</button>
+    <button id="replay-reset" class="btn btn-small" type="button">Reset</button>
+  </div>
 
   <!-- Cockpit command bar (v6.0.0) -->
   <div class="shell-commandbar" role="toolbar" aria-label="Shell controls">
@@ -1164,6 +1176,7 @@
   <script src="js/cbs_predict.js"></script>
   <script src="js/cbs_ui.js"></script>
   <script src="js/service_bay_view.js"></script>
+  <script src="js/replay_ui.js"></script>
   <!-- v3.0.0 engines. Order matters only in that v3_signal_index.js needs
        signal_library.js, and v3_ui.js needs every engine it mounts. A missing
        engine degrades that one panel to "absent", never to a broken window. -->

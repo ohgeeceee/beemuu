@@ -132,6 +132,8 @@ pub fn run() {
             commands::get_latest_can_frames,
             commands::get_connection_state,
             commands::attempt_reconnect,
+            commands::replay_status,
+            commands::replay_step,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

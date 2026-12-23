@@ -432,6 +432,8 @@ document.querySelectorAll("#info-share-menu .share-item").forEach((item) => {
 });
 
 /* ---------------- connection ---------------- */
+let loadedReplayConfig = null;
+
 $("conn-kind").addEventListener("change", async () => {
   const kind = $("conn-kind").value;
   // Only surface the cable/port options if the connection panel is expanded
@@ -441,6 +443,9 @@ $("conn-kind").addEventListener("change", async () => {
     !$("conn-enet-opts").classList.contains("hidden");
   $("conn-kdcan-opts").classList.toggle("hidden", !(advOpen && kind === "kdcan"));
   $("conn-enet-opts").classList.toggle("hidden", !(advOpen && kind === "enet"));
+  if ($("conn-replay-opts")) {
+    $("conn-replay-opts").classList.toggle("hidden", kind !== "replay");
+  }
   if (advOpen && kind === "kdcan") await refreshPorts();
   saveSettings();
   renderFirstScanGuide();
@@ -479,6 +484,9 @@ function connConfig() {
     // Empty field => discover the car first (DoIP broadcast, UDP 13400);
     // a typed address connects directly with zero behavior change.
     return { kind: "enet", addr, auto_discover: addr === "" };
+  }
+  if (kind === "replay") {
+    return loadedReplayConfig || { kind: "replay", entries: [], can_frames: [] };
   }
   return { kind: "sim" };
 }
@@ -746,6 +754,7 @@ $("btn-connect").addEventListener("click", async () => {
       $("btn-connect").classList.add("btn-primary");
       $("vehicle-banner").innerHTML = "<span class='vehicle-label'>No vehicle connected</span>";
       setStatus(disconnectFailed ? "Disconnected locally — cable closure unconfirmed" : "Disconnected");
+      if ($("replay-controls")) $("replay-controls").classList.add("hidden");
       renderTree();
       refreshFrmCodingCard();
       renderFirstScanGuide();
@@ -781,11 +790,20 @@ $("btn-connect").addEventListener("click", async () => {
       if ((config.kind === "kdcan" || config.kind === "kdcan_auto") && !config.port) {
         throw new Error("No cable port selected.");
       }
+      if (config.kind === "replay" && (!Array.isArray(config.entries) || config.entries.length === 0)) {
+        throw new Error("No replay file loaded.");
+      }
       const info = await invoke("connect", { config });
       connected = true;
       lastProbeReport = null;
       renderProbeResult(null);
       renderReconnectBanner("Disconnected");
+      if ($("replay-controls")) {
+        $("replay-controls").classList.toggle("hidden", info.transport_name !== "replay");
+        if (info.transport_name === "replay" && typeof refreshReplayInspector === "function") {
+          refreshReplayInspector();
+        }
+      }
       $("btn-connect").textContent = "Disconnect";
       const vin = info.vin ? `VIN ${info.vin}` : "VIN unavailable";
       $("vehicle-banner").innerHTML =
@@ -5165,3 +5183,53 @@ if ($("service-bay-refresh") && window.BeemuuServiceBay) {
     window.BeemuuServiceBay.renderServiceBaySummary(body, summary);
   });
 }
+
+async function refreshReplayInspector() {
+  const el = $("replay-step-text");
+  if (!el || !window.BeemuuReplayUi) return;
+  try {
+    const status = await invoke("replay_status");
+    el.textContent = window.BeemuuReplayUi.formatReplayStatus(status);
+  } catch (e) {
+    el.textContent = "Replay status unavailable: " + e;
+  }
+}
+
+async function stepReplay(delta) {
+  const el = $("replay-step-text");
+  if (!el || !window.BeemuuReplayUi) return;
+  try {
+    const status = await invoke("replay_step", { delta });
+    el.textContent = window.BeemuuReplayUi.formatReplayStatus(status);
+  } catch (e) {
+    el.textContent = "Replay step failed: " + e;
+  }
+}
+
+if ($("btn-replay-load") && $("replay-file-input")) {
+  $("btn-replay-load").addEventListener("click", () => $("replay-file-input").click());
+  $("replay-file-input").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !window.BeemuuReplayUi) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        loadedReplayConfig = window.BeemuuReplayUi.parseReplayInput(String(reader.result || ""));
+        if ($("replay-file-label")) {
+          $("replay-file-label").textContent = `${file.name} (${loadedReplayConfig.entries.length} entries)`;
+        }
+        setStatus(`Loaded replay file ${file.name} (${loadedReplayConfig.entries.length} entries)`);
+      } catch (err) {
+        loadedReplayConfig = null;
+        if ($("replay-file-label")) $("replay-file-label").textContent = "Invalid replay file";
+        setStatus("Replay load failed: " + err.message);
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+}
+
+if ($("replay-prev")) $("replay-prev").addEventListener("click", () => stepReplay(-1));
+if ($("replay-next")) $("replay-next").addEventListener("click", () => stepReplay(1));
+if ($("replay-reset")) $("replay-reset").addEventListener("click", () => stepReplay(0));
