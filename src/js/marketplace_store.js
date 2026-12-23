@@ -79,6 +79,7 @@
       /* Optional: only newer installs recorded where the archive came from, and
        * records that never had it keep their exact old shape. */
       ...(typeof raw.downloadUrl === "string" && /^https:\/\/\S+$/.test(raw.downloadUrl) ? { downloadUrl: raw.downloadUrl } : {}),
+      ...(typeof raw.authorKey === "string" && raw.authorKey.trim() ? { authorKey: raw.authorKey.trim() } : {}),
       installedAt: typeof raw.installedAt === "string" ? raw.installedAt : null,
       ...(data === undefined ? {} : { data }),
     };
