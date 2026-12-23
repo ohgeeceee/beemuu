@@ -64,7 +64,57 @@
     }
   }
 
-  const api = { REGISTRY_PUBLIC_KEY_B64, REGISTRY_KEY_ID, parseSignatureDocument, verifyRegistry };
+  function toHex(bytes) {
+    return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function parseAuthorSignatureDocument(input) {
+    const doc = typeof input === "string" ? JSON.parse(input) : input;
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error("not an object");
+    if (doc.v !== 1) throw new Error("unsupported signature version");
+    if (typeof doc.keyId !== "string" || !/^[0-9a-f]{16}$/.test(doc.keyId)) throw new Error("bad key id");
+    if (typeof doc.publicKey !== "string") throw new Error("bad public key");
+    const pub = fromB64(doc.publicKey);
+    if (pub.length !== 32) throw new Error("bad public key length");
+    if (typeof doc.sig !== "string") throw new Error("bad signature");
+    const sig = fromB64(doc.sig);
+    if (sig.length !== 64) throw new Error("bad signature length");
+    return { keyId: doc.keyId, publicKeyBytes: pub, publicKey: doc.publicKey, sig };
+  }
+
+  async function verifyAuthorSignature(bytes, authorSigInput) {
+    if (authorSigInput == null || authorSigInput === "") return "unsigned";
+    const subtle = globalThis.crypto && globalThis.crypto.subtle;
+    if (!subtle) return "unsupported";
+    let doc;
+    try {
+      doc = parseAuthorSignatureDocument(authorSigInput);
+    } catch (_) {
+      return "invalid";
+    }
+    let key;
+    try {
+      key = await subtle.importKey("raw", doc.publicKeyBytes, "Ed25519", false, ["verify"]);
+    } catch (_) {
+      return "unsupported";
+    }
+    try {
+      const digest = new Uint8Array(await subtle.digest("SHA-256", doc.publicKeyBytes));
+      if (toHex(digest.slice(0, 8)) !== doc.keyId) return "invalid";
+      return (await subtle.verify("Ed25519", key, doc.sig, bytes)) ? "verified" : "invalid";
+    } catch (_) {
+      return "invalid";
+    }
+  }
+
+  const api = {
+    REGISTRY_PUBLIC_KEY_B64,
+    REGISTRY_KEY_ID,
+    parseSignatureDocument,
+    verifyRegistry,
+    parseAuthorSignatureDocument,
+    verifyAuthorSignature,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.BeemuuMarketplaceVerify = api;
 })(typeof window !== "undefined" ? window : null);

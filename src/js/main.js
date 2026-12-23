@@ -4950,6 +4950,26 @@ $("btn-traffic-export").addEventListener("click", async () => {
     log("Export failed: " + e);
   }
 });
+if ($("btn-traffic-replay-export") && window.BeemuuReplayBundle) {
+  $("btn-traffic-replay-export").addEventListener("click", async () => {
+    if (!lastTraffic.length) { log("Nothing to export."); return; }
+    const bundle = window.BeemuuReplayBundle.buildReplayBundle({
+      entries: lastTraffic,
+      vehicle: lastVehicleInfo ? { vin: lastVehicleInfo.vin || undefined, chassis: (lastVehicleInfo.decode && lastVehicleInfo.decode.series) || "BMW" } : null,
+      redactVin: true,
+    });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    try {
+      const path = await invoke("export_text", {
+        filename: `beeemuu-replay-${stamp}.json`,
+        content: JSON.stringify(bundle, null, 2),
+      });
+      log("Saved replay bundle (VIN redacted): " + path);
+    } catch (e) {
+      log("Replay export failed: " + e);
+    }
+  });
+}
 
 /* ---------------- about / first-run modal ---------------- */
 function showModal() { $("modal-overlay").classList.remove("hidden"); }
