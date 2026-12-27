@@ -4999,11 +4999,27 @@ document.querySelectorAll(".tab").forEach((tab) => {
   const api = window.beeemuuI18n;
   if (!api) return;
   const sel = $("lang-select");
+  const btn = $("btn-lang-toggle");
+  function syncBtn(lang) {
+    if (!btn) return;
+    btn.textContent = lang === "bg" ? "БГ" : lang.toUpperCase();
+  }
   const lang = api.init(document);
+  syncBtn(lang);
   if (sel) {
     sel.value = lang;
     sel.addEventListener("change", (e) => {
-      api.setLang(e.target.value);
+      const next = api.setLang(e.target.value);
+      syncBtn(next);
+      api.apply(document);
+    });
+  }
+  if (btn) {
+    btn.addEventListener("click", () => {
+      const next = api.getLang() === "bg" ? "en" : "bg";
+      api.setLang(next);
+      if (sel) sel.value = next;
+      syncBtn(next);
       api.apply(document);
     });
   }

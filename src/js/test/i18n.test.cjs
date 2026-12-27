@@ -5,6 +5,7 @@ const { t, setLang, getLang, apply, DICTS } = require("../i18n.js");
 const enJson = require("../../../community/i18n/en.json");
 const deJson = require("../../../community/i18n/de.json");
 const frJson = require("../../../community/i18n/fr.json");
+const bgJson = require("../../../community/i18n/bg.json");
 
 test("t falls back to English then key", () => {
   setLang("en");
@@ -34,18 +35,29 @@ test("setLang fr switches strings", () => {
   setLang("en");
 });
 
-test("EN, DE, and FR each have at least 50 keys", () => {
+test("setLang bg switches strings", () => {
+  setLang("bg");
+  assert.equal(getLang(), "bg");
+  assert.equal(t("connect"), "Свържи");
+  assert.equal(t("tab_vehicle"), "Тест на автомобила");
+  setLang("en");
+});
+
+test("EN, DE, FR, and BG each have at least 50 keys", () => {
   assert.ok(Object.keys(DICTS.en).length >= 50);
   assert.ok(Object.keys(DICTS.de).length >= 50);
   assert.ok(Object.keys(DICTS.fr).length >= 50);
+  assert.ok(Object.keys(DICTS.bg).length >= 50);
   assert.deepEqual(Object.keys(DICTS.en).sort(), Object.keys(DICTS.de).sort());
   assert.deepEqual(Object.keys(DICTS.en).sort(), Object.keys(DICTS.fr).sort());
+  assert.deepEqual(Object.keys(DICTS.en).sort(), Object.keys(DICTS.bg).sort());
 });
 
 test("community JSON matches in-module dictionaries", () => {
   assert.deepEqual(enJson, DICTS.en);
   assert.deepEqual(deJson, DICTS.de);
   assert.deepEqual(frJson, DICTS.fr);
+  assert.deepEqual(bgJson, DICTS.bg);
 });
 
 test("apply writes data-i18n text", () => {
