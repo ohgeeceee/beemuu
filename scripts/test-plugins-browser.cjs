@@ -9,7 +9,24 @@ const http = require("node:http");
 const root = path.resolve(__dirname, "../src");
 const csp = require("../src-tauri/tauri.conf.json").app.security.csp;
 const catalog = require("../src/plugins/catalog.json");
-const section = fs.readFileSync(path.join(root, "index.html"), "utf8").match(/<section id="view-plugins"[\s\S]*?<\/section>/)[0];
+function extractSectionById(html, id) {
+  const openRe = new RegExp(`<section\\b[^>]*\\bid="${id}"[^>]*>`);
+  const startMatch = openRe.exec(html);
+  if (!startMatch) throw new Error(`Missing <section id="${id}"> in src/index.html`);
+  const tagRe = /<\/?section\b[^>]*>/gi;
+  tagRe.lastIndex = startMatch.index;
+  let depth = 0;
+  for (let m; (m = tagRe.exec(html)); ) {
+    if (m[0].startsWith("</")) {
+      depth -= 1;
+      if (depth === 0) return html.slice(startMatch.index, tagRe.lastIndex);
+    } else {
+      depth += 1;
+    }
+  }
+  throw new Error(`Unclosed <section id="${id}"> in src/index.html`);
+}
+const section = extractSectionById(fs.readFileSync(path.join(root, "index.html"), "utf8"), "view-plugins");
 let unexpectedRequests = [];
 const server = http.createServer((req, res) => {
   res.setHeader("Content-Security-Policy", csp);

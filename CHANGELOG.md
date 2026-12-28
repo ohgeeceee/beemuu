@@ -7,71 +7,80 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### [6.2.1] – [7.0.0] — Draft Arc ("Replay, Profiles & Author Trust")
+## [7.0.0] — 2026-12-27
 
-*(Version bumps and git release tags remain Tier C maintainer decisions.)*
+# BeeEmUu v7.0.0 — Field Validation, Replay & Trust
 
-- **`v6.2.1` Patch (PR #430, #431):** Windows FTDI registry `LatencyTimer`
-  lookup in `probe.rs`, raw VIN-read hex scrubbing (`62 F1 90`, `5A 90`,
-  `49 02`) in `replay_bundle.js`, `adapter.kind: "obd2"` schema alignment,
-  `ReplayTransport::from_traffic_json` unit test, and `script_globals` fix.
-- **`v6.3.0` Offline Session Replay in Desktop UI (PR #432):** Added
-  `TransportConfig::Replay`, `replay_status` / `replay_step` Tauri commands,
-  `"Replay file (offline)"` connection mode, and `#replay-controls` step
-  inspector (`Prev` / `Next` / `Reset`).
-- **`v6.4.0` E46 & OBD2 Live-Data Profiles (PR #434):** Added
-  `community/profiles/e46_ms43.toml`, `community/profiles/obd2_generic.toml`,
-  `docs/evidence/coverage.toml` gap mappings, and regenerated `signal_index`.
-- **`v6.5.0` Author Signatures & Key Pinning (PR #435):** Added Ed25519
-  per-plugin `verifyAuthorSignature` in `marketplace_verify.js`, pinned
-  `authorKey` storage in `marketplace_store.js`, and `author-key-changed` /
-  `author-key-dropped` review items in `marketplace_trust.js`.
-- **`v6.6.0` Plugin Sandbox & Permission Audit Inspector (PR #436):** Added
-  `src/js/plugin_audit_view.js` and `#plugin-audit-panel` in the Plugins view.
-- **`v6.7.0` One-Click Replay Bundle Export (PR #437):** Added `"Replay JSON"`
-  (`#btn-traffic-replay-export`) in Traffic Monitor exporting VIN-redacted
-  `ReplayBundle` JSON.
-- **`v6.8.0` Service-Bay Auto-Refresh & Freeze Correlation (PR #438):** Added
-  `correlateFreezeFrames`, `formatServiceBayText`, and live auto-refresh on
-  `beemuu:fault-read` and CBS snapshot updates.
-- **`v6.9.0` / `v7.0.0` RC Quality Gate & Release Readiness:** Expanded
-  `rc-replay-gate` CI checks and updated `docs/plugin-trust.md` and
-  `CHANGELOG.md`.
+Released 2026-12-27.
 
-### [6.2.0] — Draft ("Field Validation & Replay")
+v7.0.0 consolidates the entire post-v6.1.0 arc (`v6.2.0`–`v7.0.0` drafts plus
+PRs #441–#442): physical adapter health probing and bounded auto-reconnect,
+deterministic offline session replay with VIN-redacted `ReplayBundle` export,
+E46 MS43 and generic OBD2 live-data profiles, Ed25519 per-plugin author
+signatures and key pinning, an in-app Plugin Sandbox & Permission Audit
+Inspector, auto-refreshing service-bay freeze-frame correlation, KWP→UDS
+fault-read fallback, and Bulgarian (`bg`) translation with 177-key i18n
+coverage.
 
-v6.2.0 hardens physical adapter/protocol reliability, introduces standalone
-E46/KWP2000 & OBD2 evidence pack validation with deterministic offline replay
-in CI, and adds a read-only service-bay interpretation view plus narrow-screen
-and accessibility polish. *(Version bump and release tag remain Tier C.)*
+### Adapter Health, Auto-Reconnect & Protocol Reliability
 
-- **Adapter health probe & auto-reconnect (Update 2, PR #426):**
+- **Adapter health probe & bounded auto-reconnect (PR #426, #430):**
   - Read-only `probe_adapter_health` command (`kdcan`: port presence, FTDI
-    `0403:6001` check, Linux sysfs `latency_timer != 1 ms` alert without OS
-    mutation, open/close sanity; `enet`: link-local `/proc/net/fib_trie` /
-    broadcast check + UDP `13400` DoIP discovery with zero hardcoded car IPs).
+    `0403:6001` check, Linux sysfs and Windows FTDI registry `LatencyTimer != 1 ms`
+    alert without OS mutation, open/close sanity; `enet`: link-local check +
+    UDP `13400` DoIP discovery with zero hardcoded car IPs).
   - Bounded `ReconnectCoordinator` (`500 ms` → `4000 ms`, max 5 attempts):
     stops `keepalive.rs` and clears `AppState.unlocked` on `Reconnecting`,
     never auto-retries `TransportError::Rejected`, and transitions to `Faulted`
     if `protocol::read_vin` mismatches or cannot verify VIN on re-open.
   - Wired `get_latest_can_frames` for `SimTransport` (`#btn-check-adapter`,
     `#probe-result`, `#reconnect-banner`, and First BMW Scan Guide hints).
-- **E46/OBD2 evidence packs, `ReplayTransport`, & RC CI gate (Update 3, PR #427):**
+- **KWP→UDS fault-read fallback (PR #442):** Falls back to UDS fault reads
+  automatically when KWP service `18` is unsupported by the target ECU.
+
+### Offline Session Replay & Evidence Packs
+
+- **Deterministic `ReplayTransport` & desktop step inspector (PR #427, #432, #433):**
+  - Added `TransportConfig::Replay`, `replay_status` / `replay_step` Tauri
+    commands, `"Replay file (offline)"` connection mode, and `#replay-controls`
+    step inspector (`Prev` / `Next` / `Reset`).
   - Added standalone [docs/evidence/schema-kwp-obd2.json](docs/evidence/schema-kwp-obd2.json),
     baseline fixtures (`e46-ms43.kwp.json`, `obd2-generic.obd2.json`), and
-    `validate_kwp_obd2_records` in `scripts/validate_evidence_packs.py`
-    without altering `community/profiles/*.toml` or `docs/evidence/coverage.toml`.
-  - Added deterministic `ReplayTransport` (`src-tauri/src/transport/replay.rs`)
-    supporting recorded `TrafficEntry[]` replay, fault injection, and `CanFrameDto`.
+    `validate_kwp_obd2_records` in `scripts/validate_evidence_packs.py`.
+- **One-click VIN-redacted `ReplayBundle` export (PR #427, #430, #437):**
   - Added `src/js/replay_bundle.js` (`buildReplayBundle`, `parseReplayBundle`,
-    `trafficEntriesToKwpObd2Pack`) with VIN redaction (`wmi` + `serial_last6`)
-    and `buildLogCsv` / `parseBeemuuCsv` round-trip.
-  - Added `rc-replay-gate` CI job in `.github/workflows/test.yml`.
-- **Service-bay interpretation & narrow-screen/a11y QA (PR #428):**
-  - Added read-only `src/js/service_bay_view.js` (`#service-bay-summary`)
-    correlating Predictive CBS state, recurring DTCs, and freeze-frame context.
-  - Added `@media (max-width: 768px)` containment rules, extended light/dark
-    `:focus-visible` outlines, and fixed a shadowed duplicate `id="log-scrubber"`.
+    `trafficEntriesToKwpObd2Pack`) with VIN redaction (`wmi` + `serial_last6`,
+    plus raw VIN-read hex scrubbing for `62 F1 90`, `5A 90`, `49 02`) and
+    `"Replay JSON"` (`#btn-traffic-replay-export`) in Traffic Monitor.
+- **E46 MS43 & generic OBD2 live-data profiles (PR #434):**
+  - Added `community/profiles/e46_ms43.toml`, `community/profiles/obd2_generic.toml`,
+    `docs/evidence/coverage.toml` gap mappings, and regenerated `signal_index`
+    and `frontend/engines/{e46_ms43,obd2_generic}.html`.
+
+### Plugin Author Trust & Permission Audit
+
+- **Ed25519 per-plugin author signatures & key pinning (PR #435):** Added
+  `verifyAuthorSignature` in `marketplace_verify.js`, pinned `authorKey`
+  storage in `marketplace_store.js`, and `author-key-changed` /
+  `author-key-dropped` review items in `marketplace_trust.js`.
+- **Plugin Sandbox & Permission Audit Inspector (PR #436):** Added
+  `src/js/plugin_audit_view.js` and `#plugin-audit-panel` in the Plugins view.
+
+### Service-Bay Interpretation, i18n & Quality Gates
+
+- **Service-bay view & freeze-frame correlation (PR #428, #431, #438):** Added
+  read-only `src/js/service_bay_view.js` (`#service-bay-summary`) with
+  `correlateFreezeFrames`, `formatServiceBayText`, and live auto-refresh on
+  `beemuu:fault-read` and CBS snapshot updates, plus narrow-screen (`<=768px`)
+  and light/dark `:focus-visible` accessibility polish.
+- **Bulgarian (`bg`) translation & 177-key i18n expansion (PR #441):** Added
+  `community/i18n/bg.json`, expanded EN/DE/FR/BG dictionaries from 56 to 177
+  keys with `data-i18n-placeholder` / `data-i18n-aria-label` support, and added
+  a 1-click `EN / БГ` header toggle (`#btn-lang-toggle`).
+- **CI & RC Quality Gate (PR #427, #439, release fix):** Added and expanded the
+  `rc-replay-gate` CI job, and fixed `scripts/test-plugins-browser.cjs` to use
+  balanced `<section>` extraction so the nested `#plugin-audit-panel` section
+  no longer truncates `#view-plugins` during browser isolation tests.
 
 ## [6.1.0] — 2026-12-10
 
