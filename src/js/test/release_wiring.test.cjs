@@ -38,3 +38,9 @@ test("a missing notes file is announced, not silently published", () => {
   const step = publishStep();
   assert.match(step, /::warning title=Release notes::/, "publishing without notes must warn");
 });
+
+test("the current version ships curated release notes", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  const notes = fs.readdirSync(ROOT).filter((name) => name === `RELEASE_NOTES_v${pkg.version}.md`);
+  assert.equal(notes.length, 1, `expected RELEASE_NOTES_v${pkg.version}.md for v${pkg.version}, found ${notes.length}`);
+});
