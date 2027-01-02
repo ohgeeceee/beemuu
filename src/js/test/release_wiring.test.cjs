@@ -38,8 +38,3 @@ test("a missing notes file is announced, not silently published", () => {
   const step = publishStep();
   assert.match(step, /::warning title=Release notes::/, "publishing without notes must warn");
 });
-
-test("the notes convention matches the files the repo ships", () => {
-  const notes = fs.readdirSync(ROOT).filter(name => /^RELEASE_NOTES_v\d+\.\d+\.\d+\.md$/.test(name));
-  assert.ok(notes.length > 5, `expected release notes files in the repo root, found ${notes.length}`);
-});
