@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repair verification job sheet
+
+- **Printable / exportable job sheets for repair comparisons:** every saved before/after repair check can be printed as a standalone page or exported as CSV, showing the operating-condition result, fault-memory changes and live-value deltas with an explicit "evidence comparison only" disclaimer. The core is pure and DOM-free with 15 tests; the UI adds print/CSV controls to the Repair verification panel.
+
 ## [7.0.0] — 2026-12-27
 
 # BeeEmUu v7.0.0 — Field Validation, Replay & Trust

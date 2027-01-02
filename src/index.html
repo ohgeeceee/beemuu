@@ -450,6 +450,11 @@
           <div class="panel-head"><span data-i18n="repair_verification">Repair verification</span><span><button id="repair-capture-baseline" class="btn btn-small" disabled data-i18n="capture_baseline">Capture baseline</button><button id="repair-capture-followup" class="btn btn-small" disabled data-i18n="capture_followup">Capture follow-up</button></span></div>
           <div class="repair-check-create"><input id="repair-note" type="text" maxlength="300" placeholder="What repair or change are you checking?" aria-label="Repair note"></div>
           <div id="repair-check-status" class="muted" role="status" aria-live="polite">Read vehicle fault memory to capture a repair comparison.</div>
+          <div class="repair-job-sheet">
+            <button id="btn-job-sheet" class="btn btn-small" type="button" data-i18n="job_sheet_print" disabled>Print / save job sheet</button>
+            <button id="btn-job-sheet-csv" class="btn btn-small" type="button" data-i18n="job_sheet_csv" disabled>Download CSV</button>
+            <span id="job-sheet-status" class="muted" role="status" aria-live="polite">No repair check saved yet.</span>
+          </div>
           <div id="repair-check-list" class="repair-check-list" role="list" aria-label="Saved repair checks"></div>
         </div>
         <div class="panel backup-panel" id="backup-panel" style="margin-top:12px">
@@ -1234,6 +1239,8 @@
   <script src="js/diagnostic_cases_boot.js"></script>
   <script src="js/workspace_backup_boot.js"></script>
   <script src="js/repair_verification_boot.js"></script>
+  <script src="js/repair_job_sheet.js"></script>
+  <script src="js/repair_job_sheet_boot.js"></script>
   <script src="js/v3_ui.js"></script>
   <script src="js/v4_ui.js"></script>
   <script src="js/plugins.js"></script>

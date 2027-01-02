@@ -79,9 +79,10 @@
       const check = api.buildRepairCheck({ vehicleId: scan.vehicleId, note, before, after: scan });
       const rows = saved(); rows.push(check); localStorage.setItem(SAVED, JSON.stringify(rows)); localStorage.removeItem(PENDING);
       status.textContent = check.conditions.status === "mismatched"
-        ? "Comparison saved with an operating-condition mismatch. Review the warning below; the fault changes are not like-for-like evidence."
-        : "Follow-up comparison saved locally. Review the condition evidence and fault counts below; they describe scans, not a repair verdict.";
-      render();
+              ? "Comparison saved with an operating-condition mismatch. Review the warning below; the fault changes are not like-for-like evidence."
+              : "Follow-up comparison saved locally. Review the condition evidence and fault counts below; they describe scans, not a repair verdict.";
+            render();
+            window.dispatchEvent(new CustomEvent("beemuu:repair-checks-changed"));
     } catch (e) { status.textContent = e.message || String(e); }
   });
   window.addEventListener("beemuu:garage-change", () => { status.textContent = "Garage selection changed. A repair check can only compare scans linked to the same selected vehicle."; });
